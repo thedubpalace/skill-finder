@@ -1,0 +1,353 @@
+"""
+Social crawler — discovers agent skills/tools from developer social platforms.
+
+  dev.to       free public REST API, no key needed
+  Bluesky      AT Protocol public search API, no key needed
+  X / Twitter  requires TWITTER_BEARER_TOKEN env var (skipped if absent)
+  Product Hunt requires PRODUCTHUNT_API_KEY env var (skipped if absent)
+"""
+from __future__ import annotations
+import asyncio
+import httpx
+from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.config import settings
+from app.models.skill import Skill
+
+# ── dev.to ─────────────────────────────────────────────────────────────────────
+
+DEVTO_API = "https://dev.to/api/articles"
+DEVTO_TAGS = ["claudecode", "claude-code", "aiagents", "mcp", "llmtools"]
+DEVTO_KEYWORDS = ["skill", "plugin", "agent", "tool", "extension", "mcp", "claude"]
+
+
+@retry(
+    retry=retry_if_exception_type(httpx.HTTPStatusError),
+    wait=wait_exponential(multiplier=1, min=4, max=60),
+    stop=stop_after_attempt(5),
+)
+async def _fetch_devto(client: httpx.AsyncClient, tag: str, per_page: int = 30) -> list[dict]:
+    resp = await client.get(
+        DEVTO_API,
+        params={"tag": tag, "per_page": per_page},
+        headers={"User-Agent": "skill-finder/1.0"},
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
+async def _crawl_devto(client: httpx.AsyncClient, db: AsyncSession):
+    for i, tag in enumerate(DEVTO_TAGS):
+        if i > 0:
+            await asyncio.sleep(1)
+        try:
+            articles = await _fetch_devto(client, tag)
+        except Exception as e:
+            print(f"[social_crawler/devto] tag={tag!r} error: {e}")
+            continue
+
+        for article in articles:
+            title = (article.get("title") or "").strip()
+            url = article.get("url") or ""
+            if not title or not url:
+                continue
+
+            lower = title.lower()
+            desc = (article.get("description") or "").strip()
+            if not any(kw in lower or kw in desc.lower() for kw in DEVTO_KEYWORDS):
+                continue
+
+            existing = await db.execute(select(Skill).where(Skill.source_url == url))
+            if existing.scalar_one_or_none():
+                continue
+
+            db.add(Skill(
+                name=title[:100],
+                description=desc[:300] or title,
+                source="devto",
+                source_url=url,
+                category=tag,
+                tags=f"devto,{tag},social",
+            ))
+        await db.commit()
+
+
+# ── Bluesky ────────────────────────────────────────────────────────────────────
+
+BSKY_API = "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts"
+BSKY_QUERIES = [
+    "claude skill",
+    "claude code agent",
+    "MCP server tool",
+    "AI agent plugin claude",
+]
+
+
+@retry(
+    retry=retry_if_exception_type(httpx.HTTPStatusError),
+    wait=wait_exponential(multiplier=1, min=4, max=60),
+    stop=stop_after_attempt(5),
+)
+async def _fetch_bsky(client: httpx.AsyncClient, query: str, limit: int = 25) -> list[dict]:
+    resp = await client.get(
+        BSKY_API,
+        params={"q": query, "limit": limit},
+        headers={"User-Agent": "skill-finder/1.0"},
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+    return resp.json().get("posts", [])
+
+
+async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
+    for i, query in enumerate(BSKY_QUERIES):
+        if i > 0:
+            await asyncio.sleep(1)
+        try:
+            posts = await _fetch_bsky(client, query)
+        except Exception as e:
+            print(f"[social_crawler/bluesky] query={query!r} error: {e}")
+            continue
+
+        for post in posts:
+            uri = post.get("uri") or ""
+            record = post.get("record") or {}
+            text = (record.get("text") or "").strip()
+            author = post.get("author") or {}
+            handle = author.get("handle") or ""
+            if not text or not uri or not handle:
+                continue
+
+            try:
+                rkey = uri.split("/")[-1]
+                url = f"https://bsky.app/profile/{handle}/post/{rkey}"
+            except Exception:
+                continue
+
+            existing = await db.execute(select(Skill).where(Skill.source_url == url))
+            if existing.scalar_one_or_none():
+                continue
+
+            name = text[:80].replace("\n", " ")
+            db.add(Skill(
+                name=name,
+                description=text[:300],
+                source="bluesky",
+                source_url=url,
+                category="bluesky-post",
+                tags="bluesky,social",
+            ))
+        await db.commit()
+
+
+# ── X / Twitter ────────────────────────────────────────────────────────────────
+
+TWITTER_API = "https://api.twitter.com/2/tweets/search/recent"
+TWITTER_QUERIES = [
+    '"claude code" skill',
+    '"claude agent" plugin',
+    "MCP server AI tool",
+]
+
+
+def _twitter_bearer() -> str:
+    return getattr(settings, "twitter_bearer_token", "") or ""
+
+
+@retry(
+    retry=retry_if_exception_type(httpx.HTTPStatusError),
+    wait=wait_exponential(multiplier=1, min=30, max=120),
+    stop=stop_after_attempt(3),
+)
+async def _fetch_twitter(
+    client: httpx.AsyncClient, query: str, bearer: str, max_results: int = 50
+) -> list[dict]:
+    resp = await client.get(
+        TWITTER_API,
+        params={
+            "query": f"{query} -is:retweet lang:en",
+            "max_results": max_results,
+            "tweet.fields": "author_id",
+        },
+        headers={"Authorization": f"Bearer {bearer}", "User-Agent": "skill-finder/1.0"},
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    return resp.json().get("data") or []
+
+
+async def _crawl_twitter(client: httpx.AsyncClient, db: AsyncSession):
+    bearer = _twitter_bearer()
+    if not bearer:
+        print("[social_crawler/twitter] TWITTER_BEARER_TOKEN not set — skipping")
+        return
+
+    for i, query in enumerate(TWITTER_QUERIES):
+        if i > 0:
+            await asyncio.sleep(5)
+        try:
+            tweets = await _fetch_twitter(client, query, bearer)
+        except Exception as e:
+            print(f"[social_crawler/twitter] query={query!r} error: {e}")
+            continue
+
+        for tweet in tweets:
+            tweet_id = tweet.get("id") or ""
+            text = (tweet.get("text") or "").strip()
+            if not tweet_id or not text:
+                continue
+
+            url = f"https://twitter.com/i/web/status/{tweet_id}"
+            existing = await db.execute(select(Skill).where(Skill.source_url == url))
+            if existing.scalar_one_or_none():
+                continue
+
+            name = text[:80].replace("\n", " ")
+            db.add(Skill(
+                name=name,
+                description=text[:300],
+                source="twitter",
+                source_url=url,
+                category="twitter-post",
+                tags="twitter,social",
+            ))
+        await db.commit()
+
+
+# ── Product Hunt ───────────────────────────────────────────────────────────────
+
+PH_API = "https://api.producthunt.com/v2/api/graphql"
+PH_TOPICS = ["artificial-intelligence", "developer-tools", "bots"]
+PH_KEYWORDS = ["agent", "skill", "tool", "plugin", "mcp", "llm", "ai", "claude"]
+
+_PH_QUERY = """
+query($topic: String!) {
+  posts(first: 20, topic: $topic, order: VOTES) {
+    edges {
+      node {
+        name
+        tagline
+        url
+        votesCount
+        topics {
+          edges {
+            node { slug }
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def _ph_credentials() -> tuple[str, str]:
+    return (
+        getattr(settings, "producthunt_client_id", "") or "",
+        getattr(settings, "producthunt_client_secret", "") or "",
+    )
+
+
+async def _ph_fetch_token(client: httpx.AsyncClient, client_id: str, client_secret: str) -> str:
+    resp = await client.post(
+        "https://api.producthunt.com/v2/oauth/token",
+        json={
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "grant_type": "client_credentials",
+        },
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+    return resp.json().get("access_token", "")
+
+
+@retry(
+    retry=retry_if_exception_type(httpx.HTTPStatusError),
+    wait=wait_exponential(multiplier=1, min=4, max=60),
+    stop=stop_after_attempt(5),
+)
+async def _fetch_ph(client: httpx.AsyncClient, topic: str, token: str) -> list[dict]:
+    resp = await client.post(
+        PH_API,
+        json={"query": _PH_QUERY, "variables": {"topic": topic}},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "skill-finder/1.0",
+        },
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    edges = (resp.json().get("data", {}).get("posts", {}).get("edges") or [])
+    return [e["node"] for e in edges if e.get("node")]
+
+
+async def _crawl_producthunt(client: httpx.AsyncClient, db: AsyncSession):
+    client_id, client_secret = _ph_credentials()
+    if not client_id or not client_secret:
+        print("[social_crawler/producthunt] PRODUCTHUNT_CLIENT_ID/SECRET not set — skipping")
+        return
+
+    try:
+        token = await _ph_fetch_token(client, client_id, client_secret)
+    except Exception as e:
+        print(f"[social_crawler/producthunt] token fetch error: {e}")
+        return
+    if not token:
+        print("[social_crawler/producthunt] empty token — skipping")
+        return
+
+    for i, topic in enumerate(PH_TOPICS):
+        if i > 0:
+            await asyncio.sleep(2)
+        try:
+            posts = await _fetch_ph(client, topic, token)
+        except Exception as e:
+            print(f"[social_crawler/producthunt] topic={topic!r} error: {e}")
+            continue
+
+        for post in posts:
+            url = post.get("url") or ""
+            name = (post.get("name") or "").strip()
+            tagline = (post.get("tagline") or "").strip()
+            if not url or not name:
+                continue
+
+            lower = (name + " " + tagline).lower()
+            if not any(kw in lower for kw in PH_KEYWORDS):
+                continue
+
+            existing = await db.execute(select(Skill).where(Skill.source_url == url))
+            if existing.scalar_one_or_none():
+                continue
+
+            slug_tags = [
+                e.get("node", {}).get("slug", "")
+                for e in (post.get("topics", {}).get("edges") or [])
+                if e.get("node")
+            ]
+
+            db.add(Skill(
+                name=name[:100],
+                description=tagline[:300],
+                source="producthunt",
+                source_url=url,
+                category=f"producthunt-{topic}",
+                tags=f"producthunt,{','.join(slug_tags[:5])},social",
+            ))
+        await db.commit()
+
+
+# ── main entry point ───────────────────────────────────────────────────────────
+
+async def crawl_social(db: AsyncSession):
+    """Crawl developer social platforms for agent skills."""
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        await _crawl_devto(client, db)
+        await _crawl_bluesky(client, db)
+        await _crawl_twitter(client, db)
+        await _crawl_producthunt(client, db)
+    print("[social_crawler] done")

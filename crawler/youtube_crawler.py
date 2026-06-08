@@ -1,11 +1,12 @@
 """
-YouTube crawler — searches the YouTube Data API v3 for AI tooling tutorials/reviews.
+YouTube crawler — searches the YouTube Data API v3 for agent skill tutorials.
 
-Requires YOUTUBE_API_KEY env var. If absent, logs a warning and returns [] (no crash).
+Requires YOUTUBE_API_KEY env var. If absent, logs a warning and skips (no crash).
 API: https://www.googleapis.com/youtube/v3/search
-Rate limit: tenacity retry + exponential back-off.
+Rate limit: tenacity retry + exponential back-off; 1s sleep between keywords.
 """
 from __future__ import annotations
+import asyncio
 import os
 import httpx
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
@@ -17,11 +18,12 @@ from app.models.skill import Skill
 YOUTUBE_API = "https://www.googleapis.com/youtube/v3/search"
 
 KEYWORDS = [
-    "MCP server tutorial",
-    "Claude plugin",
-    "AI tool review",
-    "LLM tool",
-    "AI agent build",
+    "claude code skill tutorial",
+    "claude code agent plugin",
+    "MCP server build tutorial",
+    "claude code slash command",
+    "AI agent skill build",
+    "LLM tool plugin tutorial",
 ]
 
 
@@ -34,7 +36,9 @@ def _api_key() -> str:
     wait=wait_exponential(multiplier=1, min=4, max=60),
     stop=stop_after_attempt(5),
 )
-async def _search_keyword(client: httpx.AsyncClient, keyword: str, key: str, max_results: int = 20) -> list[dict]:
+async def _search_keyword(
+    client: httpx.AsyncClient, keyword: str, key: str, max_results: int = 20
+) -> list[dict]:
     resp = await client.get(
         YOUTUBE_API,
         params={
@@ -53,19 +57,16 @@ async def _search_keyword(client: httpx.AsyncClient, keyword: str, key: str, max
 
 
 async def crawl_youtube(db: AsyncSession):
-    """Disabled — YouTube videos are not Claude Code skills."""
-    print("[youtube_crawler] skipped — not relevant for Claude Code skills")
-    return
-
-
-async def _crawl_youtube_disabled(db: AsyncSession):
+    """Search YouTube for agent skill tutorials and upsert into DB."""
     key = _api_key()
     if not key:
         print("[youtube_crawler] YOUTUBE_API_KEY not set — skipping YouTube crawl")
         return
 
     async with httpx.AsyncClient() as client:
-        for keyword in KEYWORDS:
+        for i, keyword in enumerate(KEYWORDS):
+            if i > 0:
+                await asyncio.sleep(1)
             try:
                 items = await _search_keyword(client, keyword, key)
             except Exception as e:
@@ -79,25 +80,22 @@ async def _crawl_youtube_disabled(db: AsyncSession):
                     continue
 
                 url = f"https://youtube.com/watch?v={video_id}"
-                existing = await db.execute(
-                    select(Skill).where(Skill.source_url == url)
-                )
+                existing = await db.execute(select(Skill).where(Skill.source_url == url))
                 if existing.scalar_one_or_none():
-                    continue  # already indexed
+                    continue
 
                 title = snippet.get("title") or ""
                 description = (snippet.get("description") or "")[:300]
                 channel = snippet.get("channelTitle") or "youtube"
 
-                skill = Skill(
-                    name=title,
-                    description=description,
+                db.add(Skill(
+                    name=title[:100],
+                    description=description or title,
                     source="youtube",
                     source_url=url,
                     category=channel,
-                    tags=f"youtube,{channel}",
-                )
-                db.add(skill)
+                    tags=f"youtube,{channel},social",
+                ))
 
             await db.commit()
     print("[youtube_crawler] done")
