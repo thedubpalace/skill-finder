@@ -17,6 +17,7 @@ async def trigger_crawl(background_tasks: BackgroundTasks, db: AsyncSession = De
     from crawler.reddit_crawler import crawl_reddit
     from crawler.youtube_crawler import crawl_youtube
     from crawler.social_crawler import crawl_social
+    from crawler.extras_crawler import crawl_extras
     background_tasks.add_task(crawl_github, db)
     background_tasks.add_task(crawl_marketplace, db)
     background_tasks.add_task(crawl_hn, db)
@@ -25,6 +26,7 @@ async def trigger_crawl(background_tasks: BackgroundTasks, db: AsyncSession = De
     background_tasks.add_task(crawl_reddit, db)
     background_tasks.add_task(crawl_youtube, db)
     background_tasks.add_task(crawl_social, db)
+    background_tasks.add_task(crawl_extras, db)
     return {"status": "crawl started"}
 
 

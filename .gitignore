@@ -13,3 +13,4 @@ data/skills.db
 data/faiss.index
 data/faiss.index.ids.json
 .DS_Store
+error.log

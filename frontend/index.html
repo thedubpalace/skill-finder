@@ -283,6 +283,7 @@
       gap: var(--space-2);
       margin-top: var(--space-3);
     }
+    .pins-bar[hidden] { display: none; }
     .pin-chip {
       display: inline-flex;
       align-items: center;
@@ -602,11 +603,29 @@
       to   { opacity: 0; transform: translateY(8px); }
     }
 
-    /* ===================== Sidebar scrollbar ===================== */
-    .reco-panel { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
-    .reco-panel::-webkit-scrollbar { width: 6px; }
-    .reco-panel::-webkit-scrollbar-track { background: transparent; }
-    .reco-panel::-webkit-scrollbar-thumb { background: var(--color-surface-2); border-radius: 3px; }
+    /* ===================== Scrollbars ===================== */
+    /* Safari bug: position:sticky + overflow-y on same element breaks scrollbar.
+       Fix: sticky lives on .reco-panel, overflow lives on .reco-scroll inner wrapper. */
+    .reco-scroll {
+      overflow-y: auto;
+      max-height: inherit;
+      /* Firefox / Chrome 121+ */
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border) transparent;
+    }
+    /* Safari / WebKit — vertical
+       Use hex fallbacks: OKLCH is not supported in Safari < 15.4 */
+    .reco-scroll::-webkit-scrollbar        { width: 6px; }
+    .reco-scroll::-webkit-scrollbar-track  { background: transparent; }
+    .reco-scroll::-webkit-scrollbar-thumb  { background: #3a3d4a; background: var(--color-border); border-radius: 3px; }
+    .reco-scroll::-webkit-scrollbar-thumb:hover { background: #5a5f70; background: var(--color-text-faint); }
+
+    /* Safari / WebKit — horizontal (reco-list on tablet/mobile) */
+    .reco-list { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+    .reco-list::-webkit-scrollbar        { height: 4px; }
+    .reco-list::-webkit-scrollbar-track  { background: transparent; }
+    .reco-list::-webkit-scrollbar-thumb  { background: #3a3d4a; background: var(--color-border); border-radius: 2px; }
+    .reco-list::-webkit-scrollbar-thumb:hover { background: #5a5f70; background: var(--color-text-faint); }
 
     /* ===================== Responsive ===================== */
     @media (min-width: 960px) {
@@ -626,7 +645,6 @@
         position: sticky;
         top: 72px;
         max-height: calc(100vh - 96px);
-        overflow-y: auto;
       }
     }
 
@@ -636,7 +654,6 @@
         overflow-x: auto;
         gap: var(--space-3);
         padding-bottom: var(--space-2);
-        scrollbar-width: thin;
       }
       .reco-card { min-width: 240px; flex-shrink: 0; }
     }
@@ -720,11 +737,13 @@
       </section>
 
       <aside class="reco-panel">
-        <div class="section-head">
-          <h2>แนะนำสำหรับคุณ</h2>
-          <span class="head-note">จากประวัติของคุณ</span>
+        <div class="reco-scroll">
+          <div class="section-head">
+            <h2>แนะนำสำหรับคุณ</h2>
+            <span class="head-note">จากประวัติของคุณ</span>
+          </div>
+          <div id="recommendations" class="reco-list"></div>
         </div>
-        <div id="recommendations" class="reco-list"></div>
       </aside>
     </div>
   </div>
