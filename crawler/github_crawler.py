@@ -105,6 +105,55 @@ REQUEST_DELAY = 2.0
 
 _FRONTMATTER_RE = re.compile(r"^\s*---\s*\n(.*?)\n---\s*(?:\n|$)", re.DOTALL)
 
+# Section-header patterns → canonical platform name.
+# Only triggers on explicit Markdown headings (## Cursor, ### For Windsurf, etc.)
+# to avoid false-positives from prose mentions of "cursor" or "continue".
+_PLATFORM_HEADERS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?cursor\b",              re.I | re.M), "cursor"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?windsurf\b",            re.I | re.M), "windsurf"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?(?:github\s+)?copilot\b", re.I | re.M), "copilot"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?cline\b",               re.I | re.M), "cline"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?continue(?:\.dev)?\b",  re.I | re.M), "continue"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?codex\b",               re.I | re.M), "codex"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?gemini\b",              re.I | re.M), "gemini"),
+    (re.compile(r"^#{1,4}\s+(?:for\s+)?claude(?:\s+code)?\b",  re.I | re.M), "claude-code"),
+]
+
+
+def _detect_platform(content: str, default: str) -> str:
+    """Return a comma-separated platform string for a skill file.
+
+    Priority:
+    1. frontmatter ``platform:`` field (explicit, trust it as-is)
+    2. Markdown section headers (## Cursor, ### For Windsurf, etc.)
+    3. ``default`` passed by the caller
+    """
+    # 1. frontmatter platform: field
+    fm = _FRONTMATTER_RE.match(content)
+    if fm:
+        for line in fm.group(1).splitlines():
+            kv = re.match(r"platform\s*:\s*(.+)", line.strip(), re.I)
+            if kv:
+                val = kv.group(1).strip().strip("'\"")
+                if val:
+                    return val
+
+    # 2. section headers → collect all detected platforms
+    detected: list[str] = []
+    seen: set[str] = set()
+    for pattern, canonical in _PLATFORM_HEADERS:
+        if pattern.search(content) and canonical not in seen:
+            detected.append(canonical)
+            seen.add(canonical)
+
+    if detected:
+        # ensure claude-code is included when the file lives in .claude/skills
+        if "claude-code" not in seen and "claude-code" in default:
+            detected.insert(0, "claude-code")
+        return ",".join(detected)
+
+    return default
+
 
 def _parse_frontmatter(content: str, fallback_name: str) -> tuple[str, str]:
     """Return (name, description) parsed from YAML frontmatter, with fallbacks.
@@ -275,6 +324,7 @@ async def _crawl_code_query(
         await asyncio.sleep(REQUEST_DELAY)
 
         name, description = _parse_frontmatter(content, fallback_name)
+        detected_platform = _detect_platform(content, platform)
 
         meta = await _get_repo_meta(client, repo_name) if repo_name else {}
 
@@ -285,7 +335,7 @@ async def _crawl_code_query(
             source_url=html_url,
             category=category,
             tags=f"{tag_prefix},{repo_name}" if repo_name else tag_prefix,
-            platform=platform,
+            platform=detected_platform,
             stars=meta.get("stargazers_count") or 0,
             forks=meta.get("forks_count") or 0,
             last_pushed=_parse_github_date(meta.get("pushed_at")),
