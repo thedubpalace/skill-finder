@@ -298,9 +298,11 @@ async def _crawl_code_query(
         if not html_url:
             continue
 
-        existing = await db.execute(select(Skill).where(Skill.source_url == html_url))
-        if existing.scalar_one_or_none():
-            continue  # already indexed
+        existing_result = await db.execute(select(Skill).where(Skill.source_url == html_url))
+        existing_skill = existing_result.scalar_one_or_none()
+        # Skip if already indexed with a rich platform string (not the bare default).
+        if existing_skill and existing_skill.platform not in ("", "claude-code", platform):
+            continue
 
         repo = item.get("repository") or {}
         repo_name = repo.get("full_name") or repo.get("name") or ""
@@ -326,21 +328,23 @@ async def _crawl_code_query(
         name, description = _parse_frontmatter(content, fallback_name)
         detected_platform = _detect_platform(content, platform)
 
-        meta = await _get_repo_meta(client, repo_name) if repo_name else {}
-
-        skill = Skill(
-            name=name,
-            description=description,
-            source="github",
-            source_url=html_url,
-            category=category,
-            tags=f"{tag_prefix},{repo_name}" if repo_name else tag_prefix,
-            platform=detected_platform,
-            stars=meta.get("stargazers_count") or 0,
-            forks=meta.get("forks_count") or 0,
-            last_pushed=_parse_github_date(meta.get("pushed_at")),
-        )
-        db.add(skill)
+        if existing_skill:
+            # Update platform only — don't re-fetch stars/forks to save API calls.
+            existing_skill.platform = detected_platform
+        else:
+            meta = await _get_repo_meta(client, repo_name) if repo_name else {}
+            db.add(Skill(
+                name=name,
+                description=description,
+                source="github",
+                source_url=html_url,
+                category=category,
+                tags=f"{tag_prefix},{repo_name}" if repo_name else tag_prefix,
+                platform=detected_platform,
+                stars=meta.get("stargazers_count") or 0,
+                forks=meta.get("forks_count") or 0,
+                last_pushed=_parse_github_date(meta.get("pushed_at")),
+            ))
 
     await db.commit()
 
@@ -358,24 +362,41 @@ async def _crawl_topic_query(client: httpx.AsyncClient, db: AsyncSession, topic:
         if not html_url:
             continue
 
-        existing = await db.execute(select(Skill).where(Skill.source_url == html_url))
-        if existing.scalar_one_or_none():
-            continue  # already indexed
+        existing_result = await db.execute(select(Skill).where(Skill.source_url == html_url))
+        existing_skill = existing_result.scalar_one_or_none()
+        if existing_skill and existing_skill.platform not in ("", "claude-code"):
+            continue  # already indexed with a real platform value
 
         repo_name = item.get("full_name") or item.get("name") or ""
-        skill = Skill(
-            name=repo_name or item.get("name") or "",
-            description=item.get("description") or "",
-            source="github",
-            source_url=html_url,
-            category="claude-code-skill",
-            tags=f"claude-code,skill,{repo_name}" if repo_name else "claude-code,skill",
-            platform="claude-code",
-            stars=item.get("stargazers_count") or 0,
-            forks=item.get("forks_count") or 0,
-            last_pushed=_parse_github_date(item.get("pushed_at")),
-        )
-        db.add(skill)
+
+        # Detect platform by fetching README or root SKILL.md.
+        detected_platform = "claude-code"
+        for fname in ("README.md", "SKILL.md"):
+            raw_url = f"https://raw.githubusercontent.com/{repo_name}/main/{fname}"
+            try:
+                readme = await _fetch_raw(client, raw_url)
+                detected_platform = _detect_platform(readme, "claude-code")
+                await asyncio.sleep(REQUEST_DELAY)
+                break
+            except Exception:
+                await asyncio.sleep(REQUEST_DELAY)
+                continue
+
+        if existing_skill:
+            existing_skill.platform = detected_platform
+        else:
+            db.add(Skill(
+                name=repo_name or item.get("name") or "",
+                description=item.get("description") or "",
+                source="github",
+                source_url=html_url,
+                category="claude-code-skill",
+                tags=f"claude-code,skill,{repo_name}" if repo_name else "claude-code,skill",
+                platform=detected_platform,
+                stars=item.get("stargazers_count") or 0,
+                forks=item.get("forks_count") or 0,
+                last_pushed=_parse_github_date(item.get("pushed_at")),
+            ))
 
     await db.commit()
 
