@@ -128,7 +128,7 @@
       font-family: var(--mono-font);
     }
 
-    /* Admin trigger + popover */
+    /* Admin trigger */
     .admin-wrap { position: relative; }
     .admin-trigger {
       width: 32px; height: 32px;
@@ -144,27 +144,130 @@
     }
     .admin-trigger:hover { background: var(--color-surface-2); border-color: var(--color-border); }
 
-    .admin-panel {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
-      min-width: 240px;
-      background: var(--color-surface-2);
+    /* Crawler modal */
+    .crawler-modal {
+      position: fixed;
+      inset: 0;
+      background: oklch(0% 0 0 / 55%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      animation: modal-fade 150ms var(--ease-out);
+    }
+    .crawler-modal[hidden] { display: none; }
+    @keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
+
+    .crawler-modal-box {
+      background: var(--color-surface);
       border: 1px solid var(--color-border);
-      border-radius: 8px;
-      box-shadow: 0 8px 24px oklch(0% 0 0 / 30%);
-      padding: var(--space-4);
+      border-radius: 12px;
+      box-shadow: 0 24px 64px oklch(0% 0 0 / 50%);
+      width: min(700px, calc(100vw - 32px));
+      max-height: calc(100vh - 64px);
       display: flex;
       flex-direction: column;
+      animation: modal-slide 180ms var(--ease-out);
+    }
+    @keyframes modal-slide {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0)    scale(1); }
+    }
+    .crawler-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+      flex-shrink: 0;
+    }
+    .crawler-modal-title {
+      font-size: var(--text-base);
+      font-weight: 600;
+      color: var(--color-text);
+    }
+    .crawler-close-btn {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--color-text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      line-height: 1;
+      transition: background 120ms, border-color 120ms;
+    }
+    .crawler-close-btn:hover { background: var(--color-surface-2); border-color: var(--color-border); }
+    .crawler-modal-actions {
+      display: flex;
+      align-items: center;
       gap: var(--space-3);
-      transform-origin: top right;
-      animation: popover-in 150ms var(--ease-out);
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--color-border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
     }
-    .admin-panel[hidden] { display: none; }
-    @keyframes popover-in {
-      from { opacity: 0; transform: scale(0.96); }
-      to   { opacity: 1; transform: scale(1); }
+    .crawler-modal-actions .admin-stat { margin-left: auto; }
+    .crawler-sources-wrap { overflow-y: auto; flex: 1; min-height: 0; }
+
+    /* Sources table */
+    .sources-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
     }
+    .sources-table th {
+      text-align: left;
+      padding: var(--space-2) var(--space-4);
+      color: var(--color-text-faint);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-surface);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .sources-table td {
+      padding: var(--space-2) var(--space-4);
+      border-bottom: 1px solid oklch(30% 0.014 248 / 45%);
+      vertical-align: middle;
+    }
+    .sources-table tr:last-child td { border-bottom: none; }
+    .sources-table tbody tr:hover td { background: var(--color-surface-2); }
+    .col-status { width: 20px; }
+    .col-count  { text-align: right; width: 72px; }
+
+    .src-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--color-border);
+      display: inline-block;
+    }
+    .src-dot.running { background: var(--color-accent); animation: src-pulse 1s ease-in-out infinite; }
+    .src-dot.done    { background: oklch(72% 0.150 145); }
+    .src-dot.error   { background: var(--color-error); }
+    @keyframes src-pulse {
+      0%, 100% { box-shadow: 0 0 0 0   oklch(75% 0.155 75 / 40%); }
+      50%       { box-shadow: 0 0 0 4px oklch(75% 0.155 75 / 0%);  }
+    }
+    .src-name { font-weight: 500; color: var(--color-text); }
+    .src-url  { color: var(--color-text-faint); font-size: var(--text-xs); font-family: var(--mono-font); margin-top: 1px; }
+    .src-url a { color: inherit; text-decoration: none; }
+    .src-url a:hover { color: var(--color-text-muted); text-decoration: underline; }
+    .src-count           { text-align: right; font-family: var(--mono-font); font-size: var(--text-xs); color: var(--color-text-faint); }
+    .src-count.loaded    { color: var(--color-text-muted); }
+    .src-count.crawling  { color: var(--color-accent); animation: crawl-blink 1.2s ease-in-out infinite; }
+    .src-count.src-count-err { color: var(--color-error); cursor: help; }
+    @keyframes crawl-blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.45; }
+    }
+    .src-err   { color: var(--color-error); font-size: var(--text-xs); font-family: var(--mono-font); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     .admin-btn {
       display: inline-flex;
       align-items: center;
@@ -183,6 +286,12 @@
     }
     .admin-btn:hover:not(:disabled) { background: var(--color-accent-dim); }
     .admin-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .admin-btn-ghost {
+      background: transparent;
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+    }
+    .admin-btn-ghost:hover:not(:disabled) { background: var(--color-surface-2); }
     .admin-stat {
       font-size: var(--text-xs);
       color: var(--color-text-muted);
@@ -605,27 +714,33 @@
 
     /* ===================== Scrollbars ===================== */
     /* Safari bug: position:sticky + overflow-y on same element breaks scrollbar.
-       Fix: sticky lives on .reco-panel, overflow lives on .reco-scroll inner wrapper. */
-    .reco-scroll {
-      overflow-y: auto;
-      max-height: inherit;
-      /* Firefox / Chrome 121+ */
-      scrollbar-width: thin;
-      scrollbar-color: var(--color-border) transparent;
+       Fix: sticky lives on .reco-panel; overflow + explicit max-height live on
+       .reco-scroll inner wrapper. max-height:inherit is unreliable in Safari —
+       we repeat the value explicitly inside the same media query below.
+
+       Scrollbar strategy:
+       - Safari/Chrome support ::-webkit-scrollbar — use it exclusively.
+       - Firefox does NOT support ::-webkit-scrollbar → use scrollbar-color only there.
+       - Never declare both on the same element: Safari 16+ treats scrollbar-color as
+         authoritative and falls back to the native macOS thumb (appears white on dark bg). */
+
+    /* Firefox only — ::-webkit-scrollbar is unsupported there */
+    @supports not selector(::-webkit-scrollbar) {
+      .reco-scroll { scrollbar-width: thin; scrollbar-color: #4a4e60 transparent; }
+      .reco-list   { scrollbar-width: thin; scrollbar-color: #4a4e60 transparent; }
     }
-    /* Safari / WebKit — vertical
-       Use hex fallbacks: OKLCH is not supported in Safari < 15.4 */
+
+    /* Safari / Chrome / Edge — vertical scroll on reco panel */
     .reco-scroll::-webkit-scrollbar        { width: 6px; }
     .reco-scroll::-webkit-scrollbar-track  { background: transparent; }
-    .reco-scroll::-webkit-scrollbar-thumb  { background: #3a3d4a; background: var(--color-border); border-radius: 3px; }
-    .reco-scroll::-webkit-scrollbar-thumb:hover { background: #5a5f70; background: var(--color-text-faint); }
+    .reco-scroll::-webkit-scrollbar-thumb  { background: #4a4e60; border-radius: 3px; }
+    .reco-scroll::-webkit-scrollbar-thumb:hover { background: #666a80; }
 
-    /* Safari / WebKit — horizontal (reco-list on tablet/mobile) */
-    .reco-list { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+    /* Safari / Chrome / Edge — horizontal scroll on mobile/tablet */
     .reco-list::-webkit-scrollbar        { height: 4px; }
     .reco-list::-webkit-scrollbar-track  { background: transparent; }
-    .reco-list::-webkit-scrollbar-thumb  { background: #3a3d4a; background: var(--color-border); border-radius: 2px; }
-    .reco-list::-webkit-scrollbar-thumb:hover { background: #5a5f70; background: var(--color-text-faint); }
+    .reco-list::-webkit-scrollbar-thumb  { background: #4a4e60; border-radius: 2px; }
+    .reco-list::-webkit-scrollbar-thumb:hover { background: #666a80; }
 
     /* ===================== Responsive ===================== */
     @media (min-width: 960px) {
@@ -644,6 +759,11 @@
         grid-row: 2;
         position: sticky;
         top: 72px;
+        max-height: calc(100vh - 96px);
+      }
+      /* Explicit — not inherit — so Safari resolves the value correctly */
+      .reco-scroll {
+        overflow-y: auto;
         max-height: calc(100vh - 96px);
       }
     }
@@ -689,13 +809,7 @@
       <span id="health-label" class="status-label">…</span>
     </div>
     <div class="admin-wrap">
-      <button id="admin-trigger" class="admin-trigger" aria-label="admin menu" aria-haspopup="true" aria-expanded="false">···</button>
-      <div id="admin-panel" class="admin-panel" hidden>
-        <button id="refresh-btn" class="admin-btn">
-          <span id="refresh-label">Refresh catalog</span>
-        </button>
-        <div id="admin-stat" class="admin-stat">Skills in DB: —</div>
-      </div>
+      <button id="admin-trigger" class="admin-trigger" aria-label="crawler sources" aria-haspopup="dialog">···</button>
     </div>
   </header>
 
@@ -750,6 +864,34 @@
 
   <div id="toast-stack" class="toast-stack"></div>
 
+  <!-- Crawler sources modal -->
+  <div id="crawler-modal" class="crawler-modal" hidden role="dialog" aria-modal="true" aria-labelledby="crawler-modal-title">
+    <div class="crawler-modal-box">
+      <div class="crawler-modal-header">
+        <span id="crawler-modal-title" class="crawler-modal-title">Crawler Sources</span>
+        <button id="crawler-close" class="crawler-close-btn" aria-label="close">×</button>
+      </div>
+      <div class="crawler-modal-actions">
+        <button id="crawl-btn" class="admin-btn"><span id="crawl-label">Crawl All</span></button>
+        <button id="rebuild-btn" class="admin-btn admin-btn-ghost"><span id="rebuild-label">Rebuild Index</span></button>
+        <div id="admin-stat" class="admin-stat">Skills in DB: —</div>
+      </div>
+      <div class="crawler-sources-wrap">
+        <table class="sources-table" role="table">
+          <thead>
+            <tr>
+              <th class="col-status"></th>
+              <th>Source</th>
+              <th>URL</th>
+              <th class="col-count">Skills</th>
+            </tr>
+          </thead>
+          <tbody id="sources-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <script>
     const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -765,11 +907,15 @@
       recos:        document.getElementById('recommendations'),
       healthDot:    document.getElementById('health-dot'),
       healthLabel:  document.getElementById('health-label'),
-      adminTrigger: document.getElementById('admin-trigger'),
-      adminPanel:   document.getElementById('admin-panel'),
-      refreshBtn:   document.getElementById('refresh-btn'),
-      refreshLabel: document.getElementById('refresh-label'),
-      adminStat:    document.getElementById('admin-stat'),
+      adminTrigger:  document.getElementById('admin-trigger'),
+      crawlerModal:  document.getElementById('crawler-modal'),
+      crawlerClose:  document.getElementById('crawler-close'),
+      crawlBtn:      document.getElementById('crawl-btn'),
+      crawlLabel:    document.getElementById('crawl-label'),
+      rebuildBtn:    document.getElementById('rebuild-btn'),
+      rebuildLabel:  document.getElementById('rebuild-label'),
+      adminStat:     document.getElementById('admin-stat'),
+      sourcesTbody:  document.getElementById('sources-tbody'),
       toastStack:   document.getElementById('toast-stack'),
     };
 
@@ -1051,42 +1197,136 @@
       }, 4000);
     }
 
-    // ---------- admin panel ----------
-    function toggleAdmin(open) {
-      const willOpen = open ?? els.adminPanel.hidden;
-      els.adminPanel.hidden = !willOpen;
-      els.adminTrigger.setAttribute('aria-expanded', String(willOpen));
-    }
-    els.adminTrigger.addEventListener('click', e => { e.stopPropagation(); toggleAdmin(); });
-    document.addEventListener('click', e => {
-      if (!els.adminPanel.hidden && !els.adminPanel.contains(e.target) && e.target !== els.adminTrigger) {
-        toggleAdmin(false);
-      }
-    });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleAdmin(false); });
+    // ---------- crawler modal ----------
+    let _pollTimer = null;
 
-    async function refreshCatalog() {
-      els.refreshBtn.disabled = true;
-      els.refreshLabel.textContent = 'กำลัง crawl…';
+    function openCrawlerModal() {
+      els.crawlerModal.hidden = false;
+      els.adminTrigger.setAttribute('aria-expanded', 'true');
+      loadSources();
+    }
+    function closeCrawlerModal() {
+      els.crawlerModal.hidden = true;
+      els.adminTrigger.setAttribute('aria-expanded', 'false');
+      if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+    }
+
+    els.adminTrigger.addEventListener('click', openCrawlerModal);
+    els.crawlerClose.addEventListener('click', closeCrawlerModal);
+    els.crawlerModal.addEventListener('click', e => { if (e.target === els.crawlerModal) closeCrawlerModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !els.crawlerModal.hidden) closeCrawlerModal(); });
+
+    // ---- sources table rendering ----
+    function _countCell(s) {
+      if (s.status === 'running') return { cls: 'src-count crawling', txt: 'crawling…' };
+      if (s.status === 'error')   return { cls: 'src-count src-count-err', txt: s.error ? 'error' : 'error' };
+      if (s.skill_count > 0)      return { cls: 'src-count loaded', txt: s.skill_count.toLocaleString() };
+      if (s.status === 'done')    return { cls: 'src-count loaded', txt: '0' };
+      return { cls: 'src-count', txt: '—' };
+    }
+
+    function renderSourcesRows(sources) {
+      els.sourcesTbody.innerHTML = sources.map(s => {
+        const { cls, txt } = _countCell(s);
+        const urlShort = s.url.replace(/^https?:\/\//, '');
+        const errTitle = s.error ? ` title="${escapeHtml(s.error)}"` : '';
+        return `<tr data-key="${escapeHtml(s.key)}">
+          <td class="col-status"><span class="src-dot ${s.status}"></span></td>
+          <td><div class="src-name">${escapeHtml(s.name)}</div></td>
+          <td><div class="src-url"><a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(urlShort)}</a></div></td>
+          <td class="${cls}"${errTitle}>${escapeHtml(txt)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function updateSourcesRows(sources) {
+      sources.forEach(s => {
+        const row = els.sourcesTbody.querySelector(`tr[data-key="${s.key}"]`);
+        if (!row) return;
+        row.querySelector('.src-dot').className = `src-dot ${s.status}`;
+        const { cls, txt } = _countCell(s);
+        const td = row.querySelector('td:last-child');
+        if (td) { td.className = cls; td.textContent = txt; if (s.error) td.title = s.error; }
+      });
+    }
+
+    async function loadSources() {
       try {
-        await fetch('admin/crawl', { method: 'POST' });
-        // crawl returns immediately (background task) — give it a moment before rebuild
-        await new Promise(r => setTimeout(r, 2000));
+        const res = await fetch('admin/sources');
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data = await res.json();
+        renderSourcesRows(data.sources || []);
+        if (data.crawl_running) startPolling();
+      } catch (e) {
+        console.error('loadSources:', e);
+      }
+    }
+
+    async function pollCrawlStatus() {
+      try {
+        const res = await fetch('admin/crawl-status');
+        if (!res.ok) return;
+        const data = await res.json();
+        updateSourcesRows(data.sources || []);
+        if (!data.crawl_running) {
+          clearInterval(_pollTimer); _pollTimer = null;
+          els.crawlBtn.disabled = false;
+          els.crawlLabel.textContent = 'Crawl All';
+          // auto rebuild after crawl finishes
+          await doRebuild();
+        }
+      } catch (_) {}
+    }
+
+    function startPolling() {
+      if (_pollTimer) clearInterval(_pollTimer);
+      _pollTimer = setInterval(pollCrawlStatus, 2000);
+    }
+
+    // ---- crawl all ----
+    async function doCrawlAll() {
+      els.crawlBtn.disabled = true;
+      els.crawlLabel.textContent = 'Crawling…';
+      try {
+        const res = await fetch('admin/crawl', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'already running') {
+          toast('error', 'Crawl already running');
+          els.crawlBtn.disabled = false;
+          els.crawlLabel.textContent = 'Crawl All';
+          return;
+        }
+        startPolling();
+      } catch (e) {
+        toast('error', `Crawl failed: ${e.message}`);
+        els.crawlBtn.disabled = false;
+        els.crawlLabel.textContent = 'Crawl All';
+      }
+    }
+
+    // ---- rebuild index ----
+    async function doRebuild() {
+      els.rebuildBtn.disabled = true;
+      els.rebuildLabel.textContent = 'Rebuilding…';
+      try {
         const res = await fetch('admin/rebuild-index', { method: 'POST' });
         if (!res.ok) throw new Error(`${res.status}`);
         const data = await res.json();
-        els.adminStat.textContent = `Skills in DB: ${data.skill_count}`;
-        toast('success', `Catalog rebuilt — ${data.skill_count} skills indexed`);
-        toggleAdmin(false);
+        els.adminStat.textContent = `Skills in DB: ${data.skill_count.toLocaleString()}`;
+        toast('success', `Index rebuilt — ${data.skill_count.toLocaleString()} skills`);
         loadRecommendations();
+        // refresh counts
+        await loadSources();
       } catch (e) {
-        toast('error', `Refresh ล้มเหลว: ${e.message}`);
+        toast('error', `Rebuild failed: ${e.message}`);
       } finally {
-        els.refreshBtn.disabled = false;
-        els.refreshLabel.textContent = 'Refresh catalog';
+        els.rebuildBtn.disabled = false;
+        els.rebuildLabel.textContent = 'Rebuild Index';
       }
     }
-    els.refreshBtn.addEventListener('click', refreshCatalog);
+
+    els.crawlBtn.addEventListener('click', doCrawlAll);
+    els.rebuildBtn.addEventListener('click', doRebuild);
 
     // ---------- boot ----------
     applyBtnActive();

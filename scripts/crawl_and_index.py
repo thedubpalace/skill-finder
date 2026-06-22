@@ -16,6 +16,8 @@ from crawler.npm_crawler import crawl_npm
 from crawler.pypi_crawler import crawl_pypi
 from crawler.reddit_crawler import crawl_reddit
 from crawler.youtube_crawler import crawl_youtube
+from crawler.skillsllm_crawler import crawl_skillsllm
+from crawler.web_skills_crawler import crawl_web_skills
 from sqlalchemy import select
 from app.models.skill import Skill
 
@@ -39,6 +41,8 @@ async def main():
         await _run("PyPI", crawl_pypi, db)
         await _run("Reddit", crawl_reddit, db)
         await _run("YouTube", crawl_youtube, db)
+        await _run("SkillsLLM", crawl_skillsllm, db)
+        await _run("Web Skills", crawl_web_skills, db)
         print("Rebuilding FAISS index...")
         result = await db.execute(select(Skill))
         skills = result.scalars().all()
