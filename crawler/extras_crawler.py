@@ -12,7 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from app.models.skill import Skill
 
 GITHUB_RAW = "https://raw.githubusercontent.com"
@@ -27,12 +27,19 @@ _OFFICIALSKILLS_HREF = re.compile(r'^/[^/]+/skills/[^/]+$')
 
 async def _upsert(db: AsyncSession, *, name: str, description: str, source: str,
                   source_url: str, tags: str, platform: str = ""):
-    existing = await db.execute(select(Skill).where(Skill.source_url == source_url))
-    row = existing.scalar_one_or_none()
+    result = await db.execute(select(Skill).where(Skill.source_url == source_url))
+    row = result.scalar_one_or_none()
     if row:
-        row.description = description or row.description
-        row.tags = tags or row.tags
-        row.platform = platform or row.platform
+        # Update existing — use db.execute with UPDATE to avoid detached object issues
+        await db.execute(
+            update(Skill)
+            .where(Skill.source_url == source_url)
+            .values(
+                description=description or row.description,
+                tags=tags or row.tags,
+                platform=platform or row.platform,
+            )
+        )
     else:
         db.add(Skill(
             name=name, description=description, source=source,

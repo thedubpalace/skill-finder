@@ -74,22 +74,33 @@ async def crawl_status(db: AsyncSession = Depends(get_db)):
     for s in SOURCES:
         crawler_st = statuses.get(s["crawler"], {})
         status = crawler_st.get("status", "idle")
-        count = await _count_source(db, s) if status == "done" else 0
+        # Use count_after if available (more accurate), else query DB if done
+        if status == "done" and crawler_st.get("count_after", 0) > 0:
+            count = crawler_st.get("count_after", 0)
+        else:
+            count = await _count_source(db, s) if status == "done" else 0
         items.append({
-            "key":         s["key"],
-            "skill_count": count,
-            "status":      status,
-            "error":       crawler_st.get("error", ""),
+            "key":           s["key"],
+            "skill_count":   count,
+            "count_added":   max(0, crawler_st.get("count_added", 0)),
+            "count_before":  crawler_st.get("count_before", 0),
+            "status":        status,
+            "error":         crawler_st.get("error", ""),
         })
-    return {"sources": items, "crawl_running": cp.is_running()}
+    return {
+        "sources": items,
+        "crawl_running": cp.is_running(),
+        "total_added": cp.total_added(),
+    }
 
 
 @router.post("/crawl")
-async def trigger_crawl(background_tasks: BackgroundTasks):
+async def trigger_crawl(background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db)):
     """Start a sequential background crawl of all sources."""
     if cp.is_running():
         return {"status": "already running"}
-    cp.reset()
+    total_before = await db.scalar(select(func.count(Skill.id))) or 0
+    cp.reset(total_before)
     background_tasks.add_task(_run_all_crawls)
     return {"status": "crawl started"}
 
@@ -131,6 +142,9 @@ async def _run_all_crawls():
         try:
             async with AsyncSessionLocal() as db:
                 await asyncio.wait_for(fn(db), timeout=CRAWLER_TIMEOUT)
+                # Count skills after crawl
+                count = await db.scalar(select(func.count(Skill.id))) or 0
+                cp.set_count_after(key, count)
             cp.mark_done(key)
             print(f"[crawl] {key} done")
         except asyncio.TimeoutError:

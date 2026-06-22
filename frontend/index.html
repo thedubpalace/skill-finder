@@ -1218,7 +1218,11 @@
 
     // ---- sources table rendering ----
     function _countCell(s) {
-      if (s.status === 'running') return { cls: 'src-count crawling', txt: 'crawling…' };
+      if (s.status === 'running') {
+        const added = s.count_added || 0;
+        const before = s.count_before || 0;
+        return { cls: 'src-count crawling', txt: `${added > 0 ? added.toLocaleString() : '…'} / ${before.toLocaleString()}` };
+      }
       if (s.status === 'error')   return { cls: 'src-count src-count-err', txt: s.error ? 'error' : 'error' };
       if (s.skill_count > 0)      return { cls: 'src-count loaded', txt: s.skill_count.toLocaleString() };
       if (s.status === 'done')    return { cls: 'src-count loaded', txt: '0' };
