@@ -209,7 +209,20 @@
       flex-wrap: wrap;
     }
     .crawler-modal-actions .admin-stat { margin-left: auto; }
-    .crawler-sources-wrap { overflow-y: auto; flex: 1; min-height: 0; }
+    .crawler-sources-wrap {
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      /* Firefox only — ::-webkit-scrollbar is unsupported there */
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      .crawler-sources-wrap { scrollbar-width: thin; scrollbar-color: #4a4e60 transparent; }
+    }
+    /* Safari / Chrome / Edge — vertical scroll */
+    .crawler-sources-wrap::-webkit-scrollbar        { width: 6px; }
+    .crawler-sources-wrap::-webkit-scrollbar-track  { background: transparent; }
+    .crawler-sources-wrap::-webkit-scrollbar-thumb  { background: #4a4e60; border-radius: 3px; }
+    .crawler-sources-wrap::-webkit-scrollbar-thumb:hover { background: #666a80; }
 
     /* Sources table */
     .sources-table {
