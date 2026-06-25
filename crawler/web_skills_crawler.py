@@ -135,7 +135,7 @@ async def _crawl_agentskillshub(client: httpx.AsyncClient, db: AsyncSession):
             category = sec_h.get_text(strip=True).lower() if sec_h else ""
 
             tags = ",".join(filter(None, ["agentskillshub", category.replace(" ", "-")]))
-            await _upsert(db, name=name, description=desc, source="web",
+            await _upsert(db, name=name, description=desc, source="web_skills",
                           source_url=full_url, tags=tags)
             count += 1
 
@@ -191,7 +191,7 @@ async def _crawl_ai_sdk_tools(client: httpx.AsyncClient, db: AsyncSession):
                     if t.get_text(strip=True) and len(t.get_text(strip=True)) < 40]
         tags = ",".join(["ai-sdk"] + tag_list) if tag_list else "ai-sdk,tool"
 
-        await _upsert(db, name=name, description=desc, source="web",
+        await _upsert(db, name=name, description=desc, source="web_skills",
                       source_url=full_url, tags=tags, platform="vercel-ai-sdk")
         count += 1
 
@@ -256,7 +256,7 @@ async def _crawl_aiagentsdirectory(client: httpx.AsyncClient, db: AsyncSession):
             tags = f"aiagentsdirectory,{provider}".strip(",") if provider else "aiagentsdirectory"
             platform = provider
 
-            await _upsert(db, name=name, description=desc, source="web",
+            await _upsert(db, name=name, description=desc, source="web_skills",
                           source_url=full_url, tags=tags, platform=platform)
             count += 1
 

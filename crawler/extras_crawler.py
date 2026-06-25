@@ -98,7 +98,7 @@ async def _crawl_skillsdirectory(client: httpx.AsyncClient, db: AsyncSession):
         description = desc_el.get_text(strip=True) if desc_el else ""
 
         await _upsert(db, name=name, description=description,
-                      source="web", source_url=url,
+                      source="extras", source_url=url,
                       tags="skillsdirectory,skill")
         count += 1
 
@@ -154,7 +154,7 @@ async def _crawl_officialskills(client: httpx.AsyncClient, db: AsyncSession):
 
         tags = f"officialskills,{publisher}" if publisher else "officialskills"
         await _upsert(db, name=skill_name, description=desc[:400],
-                      source="web", source_url=full_url,
+                      source="extras", source_url=full_url,
                       tags=tags, platform="claude-code,gemini,cursor,codex")
         count += 1
 
@@ -208,7 +208,7 @@ async def _crawl_volt_awesome(client: httpx.AsyncClient, db: AsyncSession):
 
             tags = f"awesome-agent-skills,{section_name}" if section_name else "awesome-agent-skills"
             await _upsert(db, name=name, description=description,
-                          source="github", source_url=link_url,
+                          source="extras", source_url=link_url,
                           tags=tags, platform="")
             count += 1
 

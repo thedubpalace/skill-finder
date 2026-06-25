@@ -125,9 +125,12 @@ async def _crawl_detail(client: httpx.AsyncClient, db: AsyncSession,
     for el in soup.find_all(string=_NUM):
         parent_text = (el.parent.get_text(" ", strip=True) if el.parent else "").lower()
         nums = _NUM.findall(str(el))
-        if not nums:
+        if not nums or not nums[0]:
             continue
-        val = int(nums[0].replace(",", ""))
+        try:
+            val = int(nums[0].replace(",", ""))
+        except ValueError:
+            continue
         if "star" in parent_text:
             stars = val
         elif "fork" in parent_text:
