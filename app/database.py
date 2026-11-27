@@ -16,6 +16,9 @@ async def get_db():
 
 
 async def init_db():
+    # Ensure all ORM models are registered on Base.metadata before create_all
+    import app.models.skill  # noqa: F401
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -26,9 +29,16 @@ async def init_db():
         except Exception:
             pass  # column already exists
 
-    # Add popularity / freshness columns if not exists
+    # Add popularity / freshness / engagement columns if not exists
     async with engine.begin() as conn:
-        for col_def in ["stars INTEGER DEFAULT 0", "forks INTEGER DEFAULT 0", "last_pushed TIMESTAMP"]:
+        for col_def in [
+            "stars INTEGER DEFAULT 0",
+            "forks INTEGER DEFAULT 0",
+            "likes INTEGER DEFAULT 0",
+            "views INTEGER DEFAULT 0",
+            "comments INTEGER DEFAULT 0",
+            "last_pushed TIMESTAMP",
+        ]:
             try:
                 await conn.execute(text(f"ALTER TABLE skills ADD COLUMN {col_def}"))
             except Exception:

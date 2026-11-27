@@ -59,8 +59,18 @@ async def _crawl_devto(client: httpx.AsyncClient, db: AsyncSession):
             if not any(kw in lower or kw in desc.lower() for kw in DEVTO_KEYWORDS):
                 continue
 
+            reactions = int(
+                article.get("public_reactions_count")
+                or article.get("positive_reactions_count")
+                or 0
+            )
+            comments_cnt = int(article.get("comments_count") or 0)
+
             existing = await db.execute(select(Skill).where(Skill.source_url == url))
-            if existing.scalar_one_or_none():
+            row = existing.scalar_one_or_none()
+            if row:
+                row.likes = max(row.likes or 0, reactions)
+                row.comments = max(row.comments or 0, comments_cnt)
                 continue
 
             db.add(Skill(
@@ -70,6 +80,8 @@ async def _crawl_devto(client: httpx.AsyncClient, db: AsyncSession):
                 source_url=url,
                 category=tag,
                 tags=f"devto,{tag},social",
+                likes=reactions,
+                comments=comments_cnt,
             ))
         await db.commit()
 
@@ -126,8 +138,16 @@ async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
             except Exception:
                 continue
 
+            like_cnt = int(post.get("likeCount") or 0)
+            repost_cnt = int(post.get("repostCount") or 0)
+            reply_cnt = int(post.get("replyCount") or 0)
+
             existing = await db.execute(select(Skill).where(Skill.source_url == url))
-            if existing.scalar_one_or_none():
+            row = existing.scalar_one_or_none()
+            if row:
+                row.likes = max(row.likes or 0, like_cnt)
+                row.forks = max(row.forks or 0, repost_cnt)
+                row.comments = max(row.comments or 0, reply_cnt)
                 continue
 
             name = text[:80].replace("\n", " ")
@@ -138,6 +158,9 @@ async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
                 source_url=url,
                 category="bluesky-post",
                 tags="bluesky,social",
+                likes=like_cnt,
+                forks=repost_cnt,
+                comments=reply_cnt,
             ))
         await db.commit()
 
@@ -169,7 +192,7 @@ async def _fetch_twitter(
         params={
             "query": f"{query} -is:retweet lang:en",
             "max_results": max_results,
-            "tweet.fields": "author_id",
+            "tweet.fields": "author_id,public_metrics",
         },
         headers={"Authorization": f"Bearer {bearer}", "User-Agent": "skill-finder/1.0"},
         timeout=20.0,
@@ -199,9 +222,18 @@ async def _crawl_twitter(client: httpx.AsyncClient, db: AsyncSession):
             if not tweet_id or not text:
                 continue
 
+            metrics = tweet.get("public_metrics") or {}
+            t_likes = int(metrics.get("like_count") or 0)
+            t_replies = int(metrics.get("reply_count") or 0)
+            t_views = int(metrics.get("impression_count") or 0)
+
             url = f"https://twitter.com/i/web/status/{tweet_id}"
             existing = await db.execute(select(Skill).where(Skill.source_url == url))
-            if existing.scalar_one_or_none():
+            row = existing.scalar_one_or_none()
+            if row:
+                row.likes = max(row.likes or 0, t_likes)
+                row.comments = max(row.comments or 0, t_replies)
+                row.views = max(row.views or 0, t_views)
                 continue
 
             name = text[:80].replace("\n", " ")
@@ -212,6 +244,9 @@ async def _crawl_twitter(client: httpx.AsyncClient, db: AsyncSession):
                 source_url=url,
                 category="twitter-post",
                 tags="twitter,social",
+                likes=t_likes,
+                comments=t_replies,
+                views=t_views,
             ))
         await db.commit()
 
@@ -231,6 +266,7 @@ query($topic: String!) {
         tagline
         url
         votesCount
+        commentsCount
         topics {
           edges {
             node { slug }
@@ -320,8 +356,14 @@ async def _crawl_producthunt(client: httpx.AsyncClient, db: AsyncSession):
             if not any(kw in lower for kw in PH_KEYWORDS):
                 continue
 
+            votes = int(post.get("votesCount") or 0)
+            ph_comments = int(post.get("commentsCount") or 0)
+
             existing = await db.execute(select(Skill).where(Skill.source_url == url))
-            if existing.scalar_one_or_none():
+            row = existing.scalar_one_or_none()
+            if row:
+                row.likes = max(row.likes or 0, votes)
+                row.comments = max(row.comments or 0, ph_comments)
                 continue
 
             slug_tags = [
@@ -337,6 +379,8 @@ async def _crawl_producthunt(client: httpx.AsyncClient, db: AsyncSession):
                 source_url=url,
                 category=f"producthunt-{topic}",
                 tags=f"producthunt,{','.join(slug_tags[:5])},social",
+                likes=votes,
+                comments=ph_comments,
             ))
         await db.commit()
 

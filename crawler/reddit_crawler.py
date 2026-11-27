@@ -64,11 +64,17 @@ async def crawl_reddit(db: AsyncSession):
                 if not url:
                     continue
 
+                ups = int(post.get("ups") or post.get("score") or 0)
+                num_comments = int(post.get("num_comments") or 0)
+
                 existing = await db.execute(
                     select(Skill).where(Skill.source_url == url)
                 )
-                if existing.scalar_one_or_none():
-                    continue  # already indexed
+                row = existing.scalar_one_or_none()
+                if row:
+                    row.likes = max(row.likes or 0, ups)
+                    row.comments = max(row.comments or 0, num_comments)
+                    continue
 
                 selftext = (post.get("selftext") or "").strip()
                 description = selftext[:300] if selftext else title
@@ -80,6 +86,8 @@ async def crawl_reddit(db: AsyncSession):
                     source_url=url,
                     category=subreddit,
                     tags=f"reddit,{subreddit}",
+                    likes=ups,
+                    comments=num_comments,
                 )
                 db.add(skill)
 

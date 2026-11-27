@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -17,7 +18,7 @@ async def search_skills(
     db: AsyncSession = Depends(get_db),
 ):
     """Semantic search — คืนรายการ skill ที่ตรงกับ query."""
-    hits = search(q, top_k=top_k)
+    hits = await asyncio.to_thread(search, q, top_k)
     if not hits:
         return {"query": q, "results": [], "recommendations": []}
 
@@ -44,12 +45,18 @@ async def search_skills(
             "score": score_map[sid],
             "stars": skills[sid].stars or 0,
             "forks": skills[sid].forks or 0,
+            "likes": skills[sid].likes or 0,
+            "views": skills[sid].views or 0,
+            "comments": skills[sid].comments or 0,
             "last_pushed": skills[sid].last_pushed.isoformat() if skills[sid].last_pushed else None,
             "rating": composite_rating(
                 score_map[sid],
                 skills[sid].stars or 0,
                 skills[sid].forks or 0,
                 skills[sid].last_pushed,
+                skills[sid].likes or 0,
+                skills[sid].views or 0,
+                skills[sid].comments or 0,
             ),
         }
         for sid in skill_ids

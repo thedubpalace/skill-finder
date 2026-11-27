@@ -4,6 +4,7 @@ Reads user interest history from DB and surfaces skills that are
 semantically similar to past queries but were NOT already returned.
 """
 from __future__ import annotations
+import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.models.skill import UserInterest, Skill
@@ -27,7 +28,7 @@ async def get_recommendations(db: AsyncSession, limit: int = 5) -> list[dict]:
 
     # Aggregate queries into a single representative text
     combined_query = " ".join(i.query for i in interests[:5])
-    candidates = search(combined_query, top_k=20)
+    candidates = await asyncio.to_thread(search, combined_query, 20)
 
     # Filter out already-seen skills
     fresh = [(sid, score) for sid, score in candidates if sid not in seen_ids][:limit]
@@ -47,6 +48,13 @@ async def get_recommendations(db: AsyncSession, limit: int = 5) -> list[dict]:
             "source": skills[sid].source,
             "source_url": skills[sid].source_url,
             "tags": skills[sid].tags.split(",") if skills[sid].tags else [],
+            "platform": skills[sid].platform or "",
+            "stars": skills[sid].stars or 0,
+            "forks": skills[sid].forks or 0,
+            "likes": skills[sid].likes or 0,
+            "views": skills[sid].views or 0,
+            "comments": skills[sid].comments or 0,
+            "last_pushed": skills[sid].last_pushed.isoformat() if skills[sid].last_pushed else None,
             "score": score,
         }
         for sid, score in fresh

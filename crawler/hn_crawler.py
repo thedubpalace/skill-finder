@@ -64,11 +64,17 @@ async def crawl_hn(db: AsyncSession):
                 if not title:
                     continue
 
+                points = int(hit.get("points") or 0)
+                num_comments = int(hit.get("num_comments") or 0)
+
                 existing = await db.execute(
                     select(Skill).where(Skill.source_url == url)
                 )
-                if existing.scalar_one_or_none():
-                    continue  # already indexed
+                row = existing.scalar_one_or_none()
+                if row:
+                    row.likes = max(row.likes or 0, points)
+                    row.comments = max(row.comments or 0, num_comments)
+                    continue
 
                 story_text = (hit.get("story_text") or "").strip()
                 description = story_text[:300] if story_text else title
@@ -80,6 +86,8 @@ async def crawl_hn(db: AsyncSession):
                     source_url=url,
                     category="show-hn",
                     tags="hackernews,show-hn",
+                    likes=points,
+                    comments=num_comments,
                 )
                 db.add(skill)
 

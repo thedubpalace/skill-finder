@@ -14,8 +14,12 @@ class Settings(BaseSettings):
     producthunt_client_id: str = ""            # for social_crawler Product Hunt OAuth2
     producthunt_client_secret: str = ""        # for social_crawler Product Hunt OAuth2
     index_path: str = "data/faiss.index"
-    host: str = "127.0.0.1"
-    port: int = 8000
+    host: str = "0.0.0.0"
+    port: int = 5002
+    daily_pick_count: int = 8                  # number of interesting skills shown per day
+    daily_schedule_hour: int = 8               # daily auto-crawl & refresh hour (local time)
+    daily_schedule_minute: int = 0             # daily auto-crawl & refresh minute
+    daily_auto_crawl: bool = True              # whether daily schedule also crawls fresh sources
 
     class Config:
         env_file = ".env"

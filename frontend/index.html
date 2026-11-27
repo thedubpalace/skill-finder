@@ -30,10 +30,17 @@
       --color-source-marketplace: oklch(65% 0.140 185);
       --color-source-web:         oklch(68% 0.110 145);
       --color-source-hn:          oklch(72% 0.150 55);
-      --color-source-npm:         oklch(60% 0.180 25);
-      --color-source-pypi:        oklch(65% 0.140 250);
-      --color-source-reddit:      oklch(65% 0.180 35);
-      --color-source-youtube:     oklch(58% 0.200 20);
+      --color-source-npm:         oklch(62% 0.170 25);
+      --color-source-pypi:        oklch(67% 0.135 250);
+      --color-source-reddit:      oklch(67% 0.165 35);
+      --color-source-youtube:     oklch(63% 0.185 20);
+      --color-source-devto:       oklch(72% 0.120 220);
+      --color-source-producthunt: oklch(68% 0.165 38);
+      --color-source-skillsllm:   oklch(70% 0.135 160);
+      --color-source-web_skills:  oklch(68% 0.125 145);
+      --color-source-extras:      oklch(70% 0.125 280);
+      --color-source-bluesky:     oklch(68% 0.145 235);
+      --color-source-twitter:     oklch(72% 0.080 240);
 
       --color-score-high:    oklch(72% 0.150 145);
       --color-score-mid:     oklch(75% 0.155 75);
@@ -72,7 +79,11 @@
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body { height: 100%; }
+    html, body {
+      height: 100%;
+      max-width: 100%;
+      overflow-x: clip;
+    }
 
     body {
       font-family: var(--sans-font);
@@ -81,6 +92,17 @@
       color: var(--color-text);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      caret-color: var(--color-accent);
+    }
+
+    ::selection {
+      background: oklch(75% 0.155 75 / 28%);
+      color: var(--color-text);
+    }
+
+    button:focus-visible, a:focus-visible, select:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
     }
 
     a { color: inherit; }
@@ -314,6 +336,7 @@
     /* ===================== Layout ===================== */
     .container {
       max-width: 1200px;
+      width: 100%;
       margin: 0 auto;
     }
     .layout {
@@ -321,10 +344,13 @@
       flex-direction: column;
       gap: var(--space-6);
       padding: var(--space-6);
+      width: 100%;
+      min-width: 0;
     }
+    .layout > * { min-width: 0; max-width: 100%; }
 
     /* ===================== Search area ===================== */
-    .search-area { width: 100%; }
+    .search-area { width: 100%; min-width: 0; }
     .page-title {
       font-size: var(--text-xl);
       font-weight: 600;
@@ -338,9 +364,13 @@
     .search-bar {
       display: flex;
       gap: var(--space-2);
+      width: 100%;
+      min-width: 0;
     }
     #search-input {
-      flex: 1;
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
       height: 48px;
       font-family: var(--mono-font);
       font-size: var(--text-lg);
@@ -460,14 +490,23 @@
 
     /* ===================== Sections ===================== */
     .section-head {
-      margin-bottom: var(--space-6);
+      margin-bottom: var(--space-4);
       display: flex;
-      align-items: baseline;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+    }
+    .section-head-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: var(--space-3);
     }
     .section-head h2 {
       font-size: var(--text-lg);
-      font-weight: 500;
+      font-weight: 600;
+      letter-spacing: -0.015em;
     }
     .section-head .head-note {
       font-size: var(--text-xs);
@@ -475,7 +514,160 @@
       font-style: italic;
     }
 
-    .card-list { display: flex; flex-direction: column; gap: var(--space-3); }
+    /* View switcher tabs */
+    .view-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .view-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-text-muted);
+      font-family: var(--sans-font);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .view-tab:hover { color: var(--color-text); }
+    .view-tab.active {
+      background: var(--color-surface-2);
+      color: var(--color-accent);
+    }
+    .view-tab-count {
+      font-family: var(--mono-font);
+      font-size: var(--text-xs);
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+    }
+
+    /* Daily controls & meta */
+    .daily-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .daily-date-select {
+      height: 32px;
+      padding: 0 var(--space-3);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      color: var(--color-text);
+      font-family: var(--mono-font);
+      font-size: var(--text-xs);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .daily-date-select:hover { border-color: var(--color-text-faint); }
+    .daily-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 var(--space-3);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      color: var(--color-text);
+      font-family: var(--sans-font);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), opacity 150ms var(--ease-out);
+    }
+    .daily-btn:hover:not(:disabled) {
+      background: var(--color-surface-2);
+      border-color: var(--color-text-faint);
+    }
+    .daily-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .daily-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .daily-btn.spinning svg { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .daily-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+    .daily-meta-bar .mono {
+      font-family: var(--mono-font);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+    .daily-filters[hidden] { display: none; }
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      color: var(--color-text-muted);
+      font-family: var(--sans-font);
+      font-size: var(--text-xs);
+      cursor: pointer;
+      transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out);
+    }
+    .filter-pill:hover { color: var(--color-text); border-color: var(--color-text-faint); }
+    .filter-pill.active {
+      background: var(--color-accent-glow);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+    .filter-pill .pill-count {
+      font-family: var(--mono-font);
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
+    }
+
+    .rank-badge {
+      font-family: var(--mono-font);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-accent);
+      min-width: 24px;
+    }
+    .highlight-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: oklch(75% 0.155 75 / 12%);
+      border: 1px solid oklch(75% 0.155 75 / 32%);
+      color: var(--color-accent);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      max-width: 100%;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .card-list { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 
     /* ===================== SkillCard ===================== */
     .skill-card {
@@ -483,6 +675,9 @@
       border: 1px solid var(--color-border);
       border-radius: 8px;
       padding: var(--space-4) var(--space-5);
+      max-width: 100%;
+      min-width: 0;
+      overflow-wrap: anywhere;
       transition: background-color 120ms var(--ease-out);
     }
     .skill-card:hover { background: var(--color-surface-2); }
@@ -499,8 +694,10 @@
     .card-top {
       display: flex;
       align-items: center;
-      gap: var(--space-3);
+      flex-wrap: wrap;
+      gap: var(--space-2);
       margin-bottom: var(--space-2);
+      min-width: 0;
     }
     .source-badge {
       display: inline-flex;
@@ -522,6 +719,13 @@
     .source-badge.pypi        { background: var(--color-source-pypi); }
     .source-badge.reddit      { background: var(--color-source-reddit); }
     .source-badge.youtube     { background: var(--color-source-youtube); }
+    .source-badge.devto       { background: var(--color-source-devto); }
+    .source-badge.producthunt { background: var(--color-source-producthunt); }
+    .source-badge.skillsllm   { background: var(--color-source-skillsllm); }
+    .source-badge.web_skills  { background: var(--color-source-web_skills); }
+    .source-badge.extras      { background: var(--color-source-extras); }
+    .source-badge.bluesky     { background: var(--color-source-bluesky); }
+    .source-badge.twitter     { background: var(--color-source-twitter); }
 
     .score-wrap {
       display: flex;
@@ -546,12 +750,63 @@
 
     .skill-meta {
       font-size: var(--text-xs);
-      color: var(--color-text-faint);
+      color: var(--color-text-muted);
       font-family: var(--mono-font);
+      font-variant-numeric: tabular-nums;
       display: flex;
-      gap: var(--space-3);
+      align-items: center;
+      gap: 6px;
       margin-top: var(--space-2);
+      margin-bottom: var(--space-2);
       flex-wrap: wrap;
+    }
+    .eng-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--color-surface-2);
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+      font-size: var(--text-xs);
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .eng-stat svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+    .eng-stat.stat-star {
+      color: var(--color-accent);
+      border-color: oklch(75% 0.155 75 / 32%);
+      background: oklch(75% 0.155 75 / 10%);
+    }
+    .eng-stat.stat-like {
+      color: oklch(75% 0.155 15);
+      border-color: oklch(75% 0.155 15 / 30%);
+      background: oklch(75% 0.155 15 / 10%);
+    }
+    .eng-stat.stat-upvote {
+      color: oklch(76% 0.155 50);
+      border-color: oklch(76% 0.155 50 / 30%);
+      background: oklch(76% 0.155 50 / 10%);
+    }
+    .eng-stat.stat-view {
+      color: oklch(74% 0.110 215);
+      border-color: oklch(74% 0.110 215 / 28%);
+      background: oklch(74% 0.110 215 / 9%);
+    }
+    .eng-stat.stat-muted {
+      color: var(--color-text-muted);
+      background: transparent;
+      border-color: oklch(30% 0.014 248 / 70%);
+    }
+    .eng-updated {
+      color: var(--color-text-faint);
+      font-size: var(--text-xs);
+      margin-left: 2px;
     }
 
     .card-name {
@@ -562,6 +817,7 @@
       color: var(--color-accent);
       text-decoration: none;
       margin-bottom: var(--space-2);
+      overflow-wrap: anywhere;
       word-break: break-word;
     }
     .card-name:hover { color: var(--color-accent-dim); text-decoration: underline; }
@@ -570,6 +826,8 @@
       font-size: var(--text-base);
       color: var(--color-text-muted);
       max-width: 70ch;
+      overflow-wrap: anywhere;
+      word-break: break-word;
       display: -webkit-box;
       -webkit-line-clamp: 3;
       line-clamp: 3;
@@ -600,6 +858,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-1);
+      min-width: 0;
     }
     .tag {
       font-family: var(--mono-font);
@@ -609,6 +868,9 @@
       border-radius: 4px;
       padding: 2px 6px;
       color: var(--color-text-muted);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .tag-overflow { color: var(--color-text-faint); align-self: center; font-size: var(--text-xs); font-family: var(--mono-font); }
 
@@ -792,15 +1054,48 @@
     }
 
     @media (max-width: 639px) {
+      .header { padding: 0 var(--space-3); gap: var(--space-2); }
+      .layout { padding: var(--space-4) var(--space-3); gap: var(--space-5); }
+
+      #search-input { font-size: 16px; height: 44px; padding: 0 var(--space-3); }
+      #search-btn   { width: 44px; height: 44px; }
+      #pin-btn      { width: 40px; height: 44px; }
+
+      .section-head { gap: var(--space-2); }
+      .section-head-left { width: 100%; justify-content: space-between; }
+      .section-head h2 { font-size: var(--text-base); }
+      .daily-controls { width: 100%; }
+      .daily-date-select { flex: 1 1 100%; width: 100%; max-width: 100%; }
+      .daily-btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+
+      .daily-filters { gap: 6px; }
+      .filter-pill { padding: 4px 9px; }
+
+      .skill-card, .reco-card { padding: var(--space-3) var(--space-4); }
+      .card-name { font-size: var(--text-base); }
+      .card-description { font-size: var(--text-sm); }
+      .score-bar { width: 44px; }
+      .score-pct { font-size: var(--text-xs); min-width: 32px; }
+      .highlight-pill { font-size: 10px; padding: 2px 7px; }
+
+      /* Stack recommendations vertically on mobile so nothing scrolls/overflows horizontally */
       .reco-list {
-        flex-direction: row;
-        overflow-x: auto;
+        flex-direction: column;
+        overflow-x: visible;
         gap: var(--space-3);
-        padding-bottom: var(--space-2);
+        padding-bottom: 0;
       }
-      .reco-card { min-width: 220px; flex-shrink: 0; }
-      .header { padding: 0 var(--space-4); }
-      .layout { padding: var(--space-4); }
+      .reco-card { min-width: 0; width: 100%; flex-shrink: 1; }
+
+      /* Crawler modal fits narrow screens cleanly */
+      .crawler-modal-box { width: calc(100vw - 20px); max-height: calc(100vh - 32px); }
+      .crawler-modal-header, .crawler-modal-actions { padding: var(--space-3) var(--space-4); }
+      .crawler-sources-wrap { overflow-x: auto; }
+      .sources-table th:nth-child(3),
+      .sources-table td:nth-child(3) { display: none; }
+
+      .toast-stack { left: var(--space-3); right: var(--space-3); bottom: var(--space-3); }
+      .toast { max-width: 100%; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -815,7 +1110,7 @@
 </head>
 <body>
   <header class="header">
-    <a class="wordmark" href="/">skill-finder</a>
+    <a class="wordmark" href="./">skill-finder</a>
     <div class="header-spacer"></div>
     <div class="status-indicator">
       <span id="health-dot" class="status-dot" title="system status"></span>
@@ -858,8 +1153,42 @@
 
       <section class="results-section">
         <div class="section-head">
-          <h2 id="results-title">ผลการค้นหา</h2>
+          <div class="section-head-left">
+            <div class="view-tabs" role="tablist" aria-label="มุมมองหลัก">
+              <button id="tab-daily" class="view-tab active" role="tab" aria-selected="true">
+                <span>ประจำวัน</span>
+                <span id="daily-tab-count" class="view-tab-count"></span>
+              </button>
+              <button id="tab-search" class="view-tab" role="tab" aria-selected="false" hidden>
+                <span>ผลการค้นหา</span>
+                <span id="search-tab-count" class="view-tab-count"></span>
+              </button>
+            </div>
+            <h2 id="results-title">Skill น่าสนใจประจำวัน</h2>
+          </div>
+
+          <div id="daily-controls" class="daily-controls">
+            <select id="daily-date-select" class="daily-date-select" aria-label="เลือกวันที่"></select>
+            <button id="daily-refresh-btn" class="daily-btn" title="คัดสรรชุด skill น่าสนใจชุดใหม่สำหรับวันนี้">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              <span>สุ่มชุดใหม่</span>
+            </button>
+            <button id="daily-sync-btn" class="daily-btn" title="ดึงข้อมูล skill ล่าสุดจากแหล่งภายนอกแล้วอัปเดตประจำวัน">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>ดึงข้อมูลล่าสุด</span>
+            </button>
+          </div>
         </div>
+
+        <div id="daily-meta-bar" class="daily-meta-bar"></div>
+        <div id="daily-filters" class="daily-filters" hidden></div>
         <div id="results" class="card-list" aria-busy="false"></div>
       </section>
 
@@ -909,30 +1238,50 @@
     const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const els = {
-      input:        document.getElementById('search-input'),
-      btn:          document.getElementById('search-btn'),
-      icon:         document.getElementById('search-icon'),
-      pinBtn:       document.getElementById('pin-btn'),
-      pinsBar:      document.getElementById('pins-bar'),
-      statusLine:   document.getElementById('status-line'),
-      results:      document.getElementById('results'),
-      resultsTitle: document.getElementById('results-title'),
-      recos:        document.getElementById('recommendations'),
-      healthDot:    document.getElementById('health-dot'),
-      healthLabel:  document.getElementById('health-label'),
-      adminTrigger:  document.getElementById('admin-trigger'),
-      crawlerModal:  document.getElementById('crawler-modal'),
-      crawlerClose:  document.getElementById('crawler-close'),
-      crawlBtn:      document.getElementById('crawl-btn'),
-      crawlLabel:    document.getElementById('crawl-label'),
-      rebuildBtn:    document.getElementById('rebuild-btn'),
-      rebuildLabel:  document.getElementById('rebuild-label'),
-      adminStat:     document.getElementById('admin-stat'),
-      sourcesTbody:  document.getElementById('sources-tbody'),
-      toastStack:   document.getElementById('toast-stack'),
+      input:           document.getElementById('search-input'),
+      btn:             document.getElementById('search-btn'),
+      icon:            document.getElementById('search-icon'),
+      pinBtn:          document.getElementById('pin-btn'),
+      pinsBar:         document.getElementById('pins-bar'),
+      statusLine:      document.getElementById('status-line'),
+      results:         document.getElementById('results'),
+      resultsTitle:    document.getElementById('results-title'),
+      tabDaily:        document.getElementById('tab-daily'),
+      tabSearch:       document.getElementById('tab-search'),
+      dailyTabCount:   document.getElementById('daily-tab-count'),
+      searchTabCount:  document.getElementById('search-tab-count'),
+      dailyControls:   document.getElementById('daily-controls'),
+      dailyDateSelect: document.getElementById('daily-date-select'),
+      dailyRefreshBtn: document.getElementById('daily-refresh-btn'),
+      dailySyncBtn:    document.getElementById('daily-sync-btn'),
+      dailyMetaBar:    document.getElementById('daily-meta-bar'),
+      dailyFilters:    document.getElementById('daily-filters'),
+      recos:           document.getElementById('recommendations'),
+      healthDot:       document.getElementById('health-dot'),
+      healthLabel:     document.getElementById('health-label'),
+      adminTrigger:    document.getElementById('admin-trigger'),
+      crawlerModal:    document.getElementById('crawler-modal'),
+      crawlerClose:    document.getElementById('crawler-close'),
+      crawlBtn:        document.getElementById('crawl-btn'),
+      crawlLabel:      document.getElementById('crawl-label'),
+      rebuildBtn:      document.getElementById('rebuild-btn'),
+      rebuildLabel:    document.getElementById('rebuild-label'),
+      adminStat:       document.getElementById('admin-stat'),
+      sourcesTbody:    document.getElementById('sources-tbody'),
+      toastStack:      document.getElementById('toast-stack'),
     };
 
     let hasSearched = false;
+    let activeView = 'daily'; // 'daily' | 'search'
+    let dailyState = {
+      date: null,
+      payload: null,
+      sourceFilter: 'all',
+    };
+    let lastSearchState = {
+      query: '',
+      items: [],
+    };
 
     // ---------- helpers ----------
     function escapeHtml(s) {
@@ -947,8 +1296,44 @@
       return '--color-text-faint';
     }
 
+    const KNOWN_SOURCES = new Set([
+      'github', 'marketplace', 'web', 'hn', 'npm', 'pypi', 'reddit',
+      'youtube', 'devto', 'producthunt', 'skillsllm', 'web_skills',
+      'extras', 'bluesky', 'twitter',
+    ]);
+
+    const SOURCE_LABELS = {
+      github: 'GitHub',
+      marketplace: 'Marketplace',
+      web: 'Web',
+      hn: 'Hacker News',
+      npm: 'npm',
+      pypi: 'PyPI',
+      reddit: 'Reddit',
+      youtube: 'YouTube',
+      devto: 'Dev.to',
+      producthunt: 'Product Hunt',
+      skillsllm: 'SkillsLLM',
+      web_skills: 'Web Skills',
+      extras: 'Awesome',
+      bluesky: 'Bluesky',
+      twitter: 'Twitter / X',
+    };
+
     function sourceClass(source) {
-      return ['github', 'marketplace', 'web'].includes(source) ? source : 'web';
+      return KNOWN_SOURCES.has(source) ? source : 'web';
+    }
+
+    function sourceLabel(source) {
+      return SOURCE_LABELS[source] || source || 'web';
+    }
+
+    function formatThaiDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-').map(Number);
+      if (parts.length !== 3) return isoDate;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
     function setStatus(state, text) {
@@ -1011,25 +1396,81 @@
         ? `<a class="card-name" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(item.name)}</a>`
         : `<span class="card-name">${escapeHtml(item.name)}</span>`;
 
-      // popularity / freshness metadata
-      const metaParts = [];
-      if (item.stars > 0) metaParts.push(`★ ${item.stars.toLocaleString()}`);
-      if (item.forks  > 0) metaParts.push(`⑂ ${item.forks.toLocaleString()}`);
+      // popularity / engagement / freshness metadata
+      function fmtCompact(n) {
+        if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+        if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+        return n.toLocaleString();
+      }
+      const ICONS = {
+        star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+        fork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"/><path d="M12 12v3"/></svg>',
+        heart: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+        upvote: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 4 4 19 20 19"/></svg>',
+        eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+        comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      };
+
+      const statBadges = [];
+      const stars = Number(item.stars) || 0;
+      const forks = Number(item.forks) || 0;
+      const likes = Number(item.likes) || 0;
+      const views = Number(item.views) || 0;
+      const comments = Number(item.comments) || 0;
+
+      if (stars > 0) {
+        statBadges.push(
+          `<span class="eng-stat stat-star" title="${stars.toLocaleString()} stars">${ICONS.star}<span>${fmtCompact(stars)} stars</span></span>`
+        );
+      }
+      if (likes > 0) {
+        const isUpvote = ['hn', 'producthunt', 'reddit'].includes(item.source);
+        const likeUnit = item.source === 'hn' ? 'pts'
+                       : item.source === 'producthunt' ? 'upvotes'
+                       : item.source === 'reddit' ? 'upvotes'
+                       : 'likes';
+        statBadges.push(
+          `<span class="eng-stat ${isUpvote ? 'stat-upvote' : 'stat-like'}" title="${likes.toLocaleString()} ${likeUnit}">${isUpvote ? ICONS.upvote : ICONS.heart}<span>${fmtCompact(likes)} ${likeUnit}</span></span>`
+        );
+      }
+      if (views > 0) {
+        statBadges.push(
+          `<span class="eng-stat stat-view" title="${views.toLocaleString()} views">${ICONS.eye}<span>${fmtCompact(views)} views</span></span>`
+        );
+      }
+      if (forks > 0) {
+        const forkUnit = item.source === 'bluesky' ? 'reposts' : 'forks';
+        statBadges.push(
+          `<span class="eng-stat stat-muted" title="${forks.toLocaleString()} ${forkUnit}">${ICONS.fork}<span>${fmtCompact(forks)}</span></span>`
+        );
+      }
+      if (comments > 0) {
+        statBadges.push(
+          `<span class="eng-stat stat-muted" title="${comments.toLocaleString()} comments">${ICONS.comment}<span>${fmtCompact(comments)}</span></span>`
+        );
+      }
       if (item.last_pushed) {
         const months = Math.floor((Date.now() - new Date(item.last_pushed)) / (1000*60*60*24*30));
-        metaParts.push(months === 0 ? 'updated this month'
+        const updTxt = months <= 0 ? 'updated this month'
                      : months < 12 ? `updated ${months}mo ago`
-                     : `updated ${Math.floor(months/12)}y ago`);
+                     : `updated ${Math.floor(months/12)}y ago`;
+        statBadges.push(`<span class="eng-updated">${escapeHtml(updTxt)}</span>`);
       }
-      const metaHtml = metaParts.length
-        ? `<div class="skill-meta">${metaParts.map(p => `<span>${escapeHtml(p)}</span>`).join('')}</div>`
+      const metaHtml = statBadges.length
+        ? `<div class="skill-meta">${statBadges.join('')}</div>`
         : '';
 
       const delay = REDUCED_MOTION ? 0 : Math.min(i * 30, 150);
+      const rankHtml = item.rank ? `<span class="rank-badge">#${item.rank}</span>` : '';
+      const reasonHtml = item.highlight_reason
+        ? `<span class="highlight-pill">${escapeHtml(item.highlight_reason)}</span>`
+        : '';
 
       return `<article class="skill-card card-appear" style="--stagger-delay:${delay}ms">
         <div class="card-top">
-          <span class="source-badge ${src}">${escapeHtml(item.source || 'web')}</span>
+          ${rankHtml}
+          <span class="source-badge ${src}">${escapeHtml(sourceLabel(item.source))}</span>
+          ${reasonHtml}
           <div class="score-wrap">
             <span class="score-bar"><span class="score-fill" style="width:${ratingPct}%;background:var(${colorVar})"></span></span>
             <span class="score-pct" style="color:var(${colorVar})">${ratingPct}%</span>
@@ -1047,15 +1488,194 @@
       return skillCardHtml(item, i).replace('class="skill-card ', 'class="skill-card reco-card ');
     }
 
+    function setActiveView(view) {
+      activeView = view;
+      const isDaily = view === 'daily';
+      els.tabDaily.classList.toggle('active', isDaily);
+      els.tabDaily.setAttribute('aria-selected', String(isDaily));
+      els.tabSearch.classList.toggle('active', !isDaily);
+      els.tabSearch.setAttribute('aria-selected', String(!isDaily));
+      els.dailyControls.hidden = !isDaily;
+      els.dailyMetaBar.hidden = !isDaily;
+      els.dailyFilters.hidden = !isDaily || !dailyState.payload || !(dailyState.payload.skills || []).length;
+
+      if (isDaily) {
+        renderDailyView();
+      } else {
+        renderResults(lastSearchState.items, lastSearchState.query);
+      }
+    }
+
+    els.tabDaily.addEventListener('click', () => setActiveView('daily'));
+    els.tabSearch.addEventListener('click', () => setActiveView('search'));
+
     function renderResults(items, query) {
       const count = items.length;
       els.resultsTitle.textContent = `ผลการค้นหา${count ? ` (${count})` : ''}`;
+      els.searchTabCount.textContent = count ? `(${count})` : '(0)';
       if (!count) {
         els.results.innerHTML = '<div class="empty-state">ไม่พบ skill ที่ตรงกัน — ลองคำอื่น?</div>';
         return;
       }
       els.results.innerHTML = items.map((it, i) => skillCardHtml(it, i)).join('');
     }
+
+    function renderDailySkeleton(n = 4) {
+      els.results.innerHTML = Array.from({ length: n }).map(() =>
+        `<div class="skeleton-card">
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line med"></div>
+          <div class="skeleton-line"></div>
+        </div>`).join('');
+    }
+
+    function renderDailyFilters(skills) {
+      if (!skills || !skills.length) {
+        els.dailyFilters.hidden = true;
+        return;
+      }
+      const counts = {};
+      skills.forEach(s => {
+        counts[s.source] = (counts[s.source] || 0) + 1;
+      });
+      const sources = Object.keys(counts);
+      if (sources.length <= 1) {
+        els.dailyFilters.hidden = true;
+        return;
+      }
+      if (dailyState.sourceFilter !== 'all' && !counts[dailyState.sourceFilter]) {
+        dailyState.sourceFilter = 'all';
+      }
+      const pills = [
+        { key: 'all', label: 'ทั้งหมด', count: skills.length },
+        ...sources.map(src => ({ key: src, label: sourceLabel(src), count: counts[src] })),
+      ];
+      els.dailyFilters.hidden = activeView !== 'daily';
+      els.dailyFilters.innerHTML = pills.map(p =>
+        `<button class="filter-pill${dailyState.sourceFilter === p.key ? ' active' : ''}" data-source="${escapeHtml(p.key)}">` +
+        `<span>${escapeHtml(p.label)}</span>` +
+        `<span class="pill-count">${p.count}</span>` +
+        `</button>`
+      ).join('');
+      els.dailyFilters.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          dailyState.sourceFilter = btn.dataset.source;
+          renderDailyView();
+        });
+      });
+    }
+
+    function renderDailyView() {
+      const data = dailyState.payload;
+      if (!data) return;
+
+      const skills = data.skills || [];
+      els.dailyTabCount.textContent = skills.length ? `(${skills.length})` : '';
+
+      // Populate date dropdown
+      const dates = data.available_dates || [data.date];
+      els.dailyDateSelect.innerHTML = dates.map(d =>
+        `<option value="${escapeHtml(d)}"${d === data.date ? ' selected' : ''}>${escapeHtml(formatThaiDate(d))} (${escapeHtml(d)})</option>`
+      ).join('');
+
+      if (activeView !== 'daily') return;
+
+      els.resultsTitle.textContent = data.is_today
+        ? 'Skill น่าสนใจประจำวัน'
+        : `Skill น่าสนใจวันที่ ${formatThaiDate(data.date)}`;
+
+      const sched = data.scheduler || {};
+      const schedNote = sched.enabled
+        ? `อัปเดตอัตโนมัติทุกวัน ${sched.schedule_time || '08:00'}`
+        : 'อัปเดตเมื่อเปิดใช้งาน';
+      const totalDb = Number(data.total_skills_in_db || 0).toLocaleString();
+      els.dailyMetaBar.innerHTML =
+        `<span>คัดสรรจากคลัง <span class="mono">${totalDb}</span> skills • ${escapeHtml(schedNote)}</span>` +
+        `<span class="mono">${escapeHtml(data.date || '')}</span>`;
+
+      renderDailyFilters(skills);
+
+      const filtered = dailyState.sourceFilter === 'all'
+        ? skills
+        : skills.filter(s => s.source === dailyState.sourceFilter);
+
+      if (!filtered.length) {
+        els.results.innerHTML =
+          '<div class="empty-state">ยังไม่มี skill ประจำวัน — กดปุ่ม "ดึงข้อมูลล่าสุด" เพื่อเก็บข้อมูลจากแหล่งภายนอก</div>';
+        return;
+      }
+      els.results.innerHTML = filtered.map((it, i) => skillCardHtml(it, i)).join('');
+    }
+
+    async function loadDailySkills(dateStr = null) {
+      if (activeView === 'daily') {
+        els.results.setAttribute('aria-busy', 'true');
+        renderDailySkeleton(4);
+      }
+      try {
+        const qs = dateStr ? `?date=${encodeURIComponent(dateStr)}` : '';
+        const res = await fetch(`api/daily${qs}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data = await res.json();
+        dailyState.date = data.date;
+        dailyState.payload = data;
+        dailyState.sourceFilter = 'all';
+        renderDailyView();
+      } catch (e) {
+        if (activeView === 'daily') {
+          els.results.innerHTML =
+            `<div class="empty-state">โหลด skill ประจำวันไม่สำเร็จ (${escapeHtml(e.message)}) — ` +
+            `<button class="daily-btn" style="margin-left:8px" onclick="loadDailySkills()">ลองใหม่</button></div>`;
+        }
+      } finally {
+        els.results.setAttribute('aria-busy', 'false');
+      }
+    }
+
+    async function refreshDailySkills() {
+      els.dailyRefreshBtn.disabled = true;
+      els.dailyRefreshBtn.classList.add('spinning');
+      try {
+        const res = await fetch('api/daily/refresh?crawl=false', { method: 'POST' });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data = await res.json();
+        dailyState.date = data.date;
+        dailyState.payload = data;
+        dailyState.sourceFilter = 'all';
+        setActiveView('daily');
+        toast('success', `อัปเดตชุด skill ประจำวันใหม่แล้ว (${(data.skills || []).length} รายการ)`);
+      } catch (e) {
+        toast('error', `รีเฟรชไม่สำเร็จ: ${e.message}`);
+      } finally {
+        els.dailyRefreshBtn.disabled = false;
+        els.dailyRefreshBtn.classList.remove('spinning');
+      }
+    }
+
+    async function syncAndRefreshDaily() {
+      els.dailySyncBtn.disabled = true;
+      try {
+        const res = await fetch('api/daily/refresh?crawl=true', { method: 'POST' });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data = await res.json();
+        if (data.status === 'crawl_already_running') {
+          toast('error', 'ระบบกำลังดึงข้อมูลอยู่แล้ว');
+        } else {
+          toast('success', 'เริ่มดึงข้อมูลล่าสุดจากแหล่งภายนอกแล้ว — ระบบจะอัปเดตประจำวันให้อัตโนมัติเมื่อเสร็จ');
+        }
+        openCrawlerModal();
+      } catch (e) {
+        toast('error', `เริ่มดึงข้อมูลไม่สำเร็จ: ${e.message}`);
+      } finally {
+        els.dailySyncBtn.disabled = false;
+      }
+    }
+
+    els.dailyDateSelect.addEventListener('change', () => {
+      loadDailySkills(els.dailyDateSelect.value);
+    });
+    els.dailyRefreshBtn.addEventListener('click', refreshDailySkills);
+    els.dailySyncBtn.addEventListener('click', syncAndRefreshDaily);
 
     function renderRecommendations(items) {
       if (!items || !items.length) {
@@ -1148,7 +1768,9 @@
         if (!res.ok) throw new Error(`${res.status}`);
         const data = await res.json();
 
-        renderResults(data.results || [], q);
+        lastSearchState = { query: q, items: data.results || [] };
+        els.tabSearch.hidden = false;
+        setActiveView('search');
         renderRecommendations(data.recommendations || []);
 
         if ((data.results || []).length) {
@@ -1332,6 +1954,7 @@
         els.adminStat.textContent = `Skills in DB: ${data.skill_count.toLocaleString()}`;
         toast('success', `Index rebuilt — ${data.skill_count.toLocaleString()} skills`);
         loadRecommendations();
+        loadDailySkills(dailyState.date);
         // refresh counts
         await loadSources();
       } catch (e) {
@@ -1349,6 +1972,7 @@
     applyBtnActive();
     updatePinBtn();
     renderPins();
+    loadDailySkills();
     // auto-run if exactly one pin exists
     const _bootPins = getPins();
     if (_bootPins.length === 1) {

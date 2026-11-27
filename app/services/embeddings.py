@@ -6,23 +6,35 @@ Embedding service — supports two backends:
 Switch via EMBEDDING_BACKEND env var (default: local).
 """
 from __future__ import annotations
+import threading
 import numpy as np
 from app.config import settings
 
 _model = None
+_model_lock = threading.Lock()
+
+
+def is_model_ready() -> bool:
+    return _model is not None
 
 
 def _load_model():
     global _model
     if _model is not None:
         return _model
-    if settings.embedding_backend == "local":
-        from sentence_transformers import SentenceTransformer
-        _model = SentenceTransformer(settings.embedding_model)
-    else:
-        import openai
-        openai.api_key = settings.openai_api_key
-        _model = "openai"
+    with _model_lock:
+        if _model is not None:
+            return _model
+        if settings.embedding_backend == "local":
+            from sentence_transformers import SentenceTransformer
+            try:
+                _model = SentenceTransformer(settings.embedding_model, local_files_only=True)
+            except Exception:
+                _model = SentenceTransformer(settings.embedding_model)
+        else:
+            import openai
+            openai.api_key = settings.openai_api_key
+            _model = "openai"
     return _model
 
 

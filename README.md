@@ -36,22 +36,27 @@ cp .env.example .env
 # 4. Crawl sources + build index (first time, or to refresh)
 python scripts/crawl_and_index.py
 
-# 5. Start server
+# 5. Start server (choose any method)
+.\run.bat              # Windows (double-click or run from terminal)
+.\run.ps1              # PowerShell
+python main.py         # Direct Python entrypoint
 uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
-# Open http://localhost:8000
+# Open http://127.0.0.1:8000
 ```
 
 ## API endpoints
 
 | Method | Path | Description |
 |---|---|---|
+| GET | `/api/daily?date=YYYY-MM-DD&limit=8` | Skill น่าสนใจประจำวัน (สร้างอัตโนมัติและบันทึกรายวัน) |
+| POST | `/api/daily/refresh?crawl=false` | สุ่มคัดสรรชุด skill ประจำวันใหม่ (`crawl=true` เพื่อ crawl แหล่งข้อมูลก่อน) |
 | GET | `/api/search?q=...` | Semantic search |
 | GET | `/api/recommendations` | Proactive recommendations from interest history |
 | GET | `/api/skills/{id}` | Skill detail |
 | POST | `/admin/crawl` | Trigger background crawl |
 | POST | `/admin/rebuild-index` | Rebuild FAISS index |
-| GET | `/health` | Health check |
+| GET | `/health` | Health check + daily scheduler status |
 
 ## Architecture
 
