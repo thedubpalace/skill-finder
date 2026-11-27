@@ -50,57 +50,61 @@ async def _upsert(db: AsyncSession, *, name: str, description: str, source: str,
 # ── skillsdirectory.com ───────────────────────────────────────────────────────
 
 async def _crawl_skillsdirectory(client: httpx.AsyncClient, db: AsyncSession):
-    """Scrape skill listings from skillsdirectory.com."""
-    try:
-        resp = await client.get(
-            SKILLS_DIRECTORY_BASE,
-            headers={"User-Agent": "skill-finder/1.0 (catalog aggregator)"},
-            follow_redirects=True,
-            timeout=20.0,
-        )
-        resp.raise_for_status()
-    except Exception as e:
-        print(f"[extras_crawler/skillsdirectory] fetch error: {e}")
-        return
-
-    soup = BeautifulSoup(resp.text, "lxml")
+    """Scrape skill listings from skillsdirectory.com paginated /skills/all/<page> pages."""
+    pages = [
+        f"{SKILLS_DIRECTORY_BASE}/skills",
+        f"{SKILLS_DIRECTORY_BASE}/skills/all/1",
+        f"{SKILLS_DIRECTORY_BASE}/skills/all/2",
+        f"{SKILLS_DIRECTORY_BASE}/skills/all/3",
+    ]
     count = 0
-
-    # Try common patterns: cards with links, article elements, list items with hrefs
-    candidates = (
-        soup.find_all("a", href=re.compile(r"/skills?/|/skill/", re.I))
-        or soup.find_all("article")
-        or soup.find_all(class_=re.compile(r"skill|card|item", re.I))
-    )
-
     seen_urls: set[str] = set()
-    for el in candidates:
-        # resolve the link
-        link_el = el if el.name == "a" else el.find("a", href=True)
-        if not link_el:
-            continue
-        href = link_el.get("href", "")
-        if not href:
-            continue
-        url = href if href.startswith("http") else f"{SKILLS_DIRECTORY_BASE}{href}"
-        if url in seen_urls:
-            continue
-        seen_urls.add(url)
+    _skip_prefixes = ("/skills/all/", "/skills/best/", "/skills/category/")
 
-        # name: prefer heading inside card, fallback to link text
-        heading = el.find(re.compile(r"^h[1-6]$")) if el.name != "a" else None
-        name = (heading.get_text(strip=True) if heading else None) or link_el.get_text(strip=True)
-        if not name or len(name) < 3:
+    for page_url in pages:
+        try:
+            resp = await client.get(
+                page_url,
+                headers={"User-Agent": "skill-finder/1.0 (catalog aggregator)"},
+                follow_redirects=True,
+                timeout=20.0,
+            )
+            resp.raise_for_status()
+        except Exception as e:
+            print(f"[extras_crawler/skillsdirectory] fetch error {page_url}: {e}")
             continue
 
-        # description: first <p> inside card
-        desc_el = el.find("p") if el.name != "a" else None
-        description = desc_el.get_text(strip=True) if desc_el else ""
+        soup = BeautifulSoup(resp.text, "lxml")
+        for link_el in soup.find_all("a", href=re.compile(r"^/skills/[^/?#]+$")):
+            href = link_el.get("href", "")
+            if not href or any(href.startswith(p) for p in _skip_prefixes):
+                continue
+            url = f"{SKILLS_DIRECTORY_BASE}{href}"
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
 
-        await _upsert(db, name=name, description=description,
-                      source="extras", source_url=url,
-                      tags="skillsdirectory,skill")
-        count += 1
+            card = link_el.parent or link_el
+            heading = link_el.find(re.compile(r"^h[1-6]$")) or card.find(re.compile(r"^h[1-6]$"))
+            raw_slug = href.rsplit("/", 1)[-1].replace("-", " ")
+            name = (heading.get_text(strip=True) if heading else "") or link_el.get_text(strip=True) or raw_slug
+            name = name[:120].strip()
+            if not name or len(name) < 3:
+                continue
+
+            desc_el = link_el.find("p") or card.find("p")
+            description = (desc_el.get_text(strip=True) if desc_el else "")[:400]
+
+            await _upsert(
+                db,
+                name=name,
+                description=description or name,
+                source="extras",
+                source_url=url,
+                tags="skillsdirectory,skill",
+                platform="claude-code,cursor,gemini,codex",
+            )
+            count += 1
 
     await db.commit()
     print(f"[extras_crawler/skillsdirectory] upserted {count} skills")

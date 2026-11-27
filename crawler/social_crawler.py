@@ -87,40 +87,64 @@ async def _crawl_devto(client: httpx.AsyncClient, db: AsyncSession):
 
 
 # ── Bluesky ────────────────────────────────────────────────────────────────────
+# Note: public.api.bsky.app restricts unauthenticated searchPosts (403),
+# while public custom Feed Generators (`app.bsky.feed.getFeed`) are open and free.
 
-BSKY_API = "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts"
-BSKY_QUERIES = [
-    "claude skill",
-    "claude code agent",
-    "MCP server tool",
-    "AI agent plugin claude",
+BSKY_GET_FEED_API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed"
+BSKY_POPULAR_FEEDS_API = "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getPopularFeedGenerators"
+BSKY_SEED_FEEDS = [
+    "at://did:plc:rz6oc7xnplnf7itvr6nmiiin/app.bsky.feed.generator/aaag7rmq3bgby",  # Anthropic & Claude Feed
+    "at://did:plc:dnne5gbk6yjt4ej7as4x3ikl/app.bsky.feed.generator/claude",         # Claude
+    "at://did:plc:47skrewud2vjha6o57wzzxjw/app.bsky.feed.generator/aaafr7jlsxtwi",  # LLM
+]
+BSKY_KEYWORDS = [
+    "claude", "mcp", "skill", "agent", "plugin", "tool", "llm", "cursor",
+    "codex", "gemini", "github.com", "open source", "workflow", "cli", "sdk",
 ]
 
 
 @retry(
     retry=retry_if_exception_type(httpx.HTTPStatusError),
-    wait=wait_exponential(multiplier=1, min=4, max=60),
-    stop=stop_after_attempt(5),
+    wait=wait_exponential(multiplier=1, min=2, max=20),
+    stop=stop_after_attempt(3),
 )
-async def _fetch_bsky(client: httpx.AsyncClient, query: str, limit: int = 25) -> list[dict]:
+async def _fetch_bsky_feed(client: httpx.AsyncClient, feed_uri: str, limit: int = 30) -> list[dict]:
     resp = await client.get(
-        BSKY_API,
-        params={"q": query, "limit": limit},
+        BSKY_GET_FEED_API,
+        params={"feed": feed_uri, "limit": limit},
         headers={"User-Agent": "skill-finder/1.0"},
         timeout=15.0,
     )
     resp.raise_for_status()
-    return resp.json().get("posts", [])
+    return [item.get("post") or {} for item in resp.json().get("feed", []) if item.get("post")]
 
 
 async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
-    for i, query in enumerate(BSKY_QUERIES):
-        if i > 0:
-            await asyncio.sleep(1)
+    feeds = list(BSKY_SEED_FEEDS)
+    # Also dynamically discover top Claude/LLM feed generators
+    for q in ("claude", "llm"):
         try:
-            posts = await _fetch_bsky(client, query)
+            r = await client.get(
+                BSKY_POPULAR_FEEDS_API,
+                params={"query": q, "limit": 3},
+                headers={"User-Agent": "skill-finder/1.0"},
+                timeout=10.0,
+            )
+            if r.status_code == 200:
+                for fg in r.json().get("feeds") or []:
+                    uri = fg.get("uri")
+                    if uri and uri not in feeds:
+                        feeds.append(uri)
+        except Exception:
+            continue
+
+    for i, feed_uri in enumerate(feeds):
+        if i > 0:
+            await asyncio.sleep(0.5)
+        try:
+            posts = await _fetch_bsky_feed(client, feed_uri)
         except Exception as e:
-            print(f"[social_crawler/bluesky] query={query!r} error: {e}")
+            print(f"[social_crawler/bluesky] feed={feed_uri!r} error: {e}")
             continue
 
         for post in posts:
@@ -129,7 +153,11 @@ async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
             text = (record.get("text") or "").strip()
             author = post.get("author") or {}
             handle = author.get("handle") or ""
-            if not text or not uri or not handle:
+            if not text or len(text) < 25 or not uri or not handle:
+                continue
+
+            lower = text.lower()
+            if not any(kw in lower for kw in BSKY_KEYWORDS):
                 continue
 
             try:
@@ -150,10 +178,11 @@ async def _crawl_bluesky(client: httpx.AsyncClient, db: AsyncSession):
                 row.comments = max(row.comments or 0, reply_cnt)
                 continue
 
-            name = text[:80].replace("\n", " ")
+            first_line = text.splitlines()[0].strip()
+            name = (first_line or text)[:90].replace("\n", " ")
             db.add(Skill(
                 name=name,
-                description=text[:300],
+                description=text[:360],
                 source="bluesky",
                 source_url=url,
                 category="bluesky-post",
@@ -179,11 +208,6 @@ def _twitter_bearer() -> str:
     return getattr(settings, "twitter_bearer_token", "") or ""
 
 
-@retry(
-    retry=retry_if_exception_type(httpx.HTTPStatusError),
-    wait=wait_exponential(multiplier=1, min=30, max=120),
-    stop=stop_after_attempt(3),
-)
 async def _fetch_twitter(
     client: httpx.AsyncClient, query: str, bearer: str, max_results: int = 50
 ) -> list[dict]:
@@ -197,6 +221,10 @@ async def _fetch_twitter(
         headers={"Authorization": f"Bearer {bearer}", "User-Agent": "skill-finder/1.0"},
         timeout=20.0,
     )
+    if resp.status_code in (401, 403):
+        raise PermissionError(
+            f"X API returned {resp.status_code} — update TWITTER_BEARER_TOKEN in .env (requires active v2 search access)"
+        )
     resp.raise_for_status()
     return resp.json().get("data") or []
 
@@ -209,9 +237,12 @@ async def _crawl_twitter(client: httpx.AsyncClient, db: AsyncSession):
 
     for i, query in enumerate(TWITTER_QUERIES):
         if i > 0:
-            await asyncio.sleep(5)
+            await asyncio.sleep(2)
         try:
             tweets = await _fetch_twitter(client, query, bearer)
+        except PermissionError as e:
+            print(f"[social_crawler/twitter] {e} — skipping remaining queries")
+            return
         except Exception as e:
             print(f"[social_crawler/twitter] query={query!r} error: {e}")
             continue

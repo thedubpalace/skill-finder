@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     twitter_bearer_token: str = ""             # for social_crawler Twitter (optional; skipped if empty)
     producthunt_client_id: str = ""            # for social_crawler Product Hunt OAuth2
     producthunt_client_secret: str = ""        # for social_crawler Product Hunt OAuth2
+    reddit_client_id: str = ""                 # for reddit_crawler OAuth2 (optional; free at reddit.com/prefs/apps)
+    reddit_client_secret: str = ""             # for reddit_crawler OAuth2
     index_path: str = "data/faiss.index"
     host: str = "0.0.0.0"
     port: int = 5002

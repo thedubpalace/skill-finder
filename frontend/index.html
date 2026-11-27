@@ -1434,8 +1434,11 @@
         );
       }
       if (views > 0) {
+        const viewUnit = ['npm', 'pypi'].includes(item.source) ? 'dl/mo'
+                       : item.source === 'marketplace' ? 'installs'
+                       : 'views';
         statBadges.push(
-          `<span class="eng-stat stat-view" title="${views.toLocaleString()} views">${ICONS.eye}<span>${fmtCompact(views)} views</span></span>`
+          `<span class="eng-stat stat-view" title="${views.toLocaleString()} ${viewUnit}">${ICONS.eye}<span>${fmtCompact(views)} ${viewUnit}</span></span>`
         );
       }
       if (forks > 0) {
